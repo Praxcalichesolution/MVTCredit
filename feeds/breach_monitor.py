@@ -80,13 +80,17 @@ async def _send_breach_email(excess, db) -> None:
     smtp_host = os.getenv("SMTP_HOST", "")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
     smtp_user = os.getenv("SMTP_USER", "")
-    smtp_pass = os.getenv("SMTP_PASS", "")
-    alert_recipients = os.getenv("BREACH_ALERT_EMAILS", "")
+    smtp_pass = os.getenv("SMTP_PASS", "") or os.getenv("SMTP_PASSWORD", "")
+    alert_recipients = (
+        os.getenv("BREACH_ALERT_EMAILS", "")
+        or os.getenv("BREACH_ALERT_RECIPIENTS", "")
+    )
 
     if not smtp_host or not alert_recipients:
         logger.warning(
             "SMTP not configured — skipping email for excess #%d "
-            "(set SMTP_HOST, SMTP_USER, SMTP_PASS, BREACH_ALERT_EMAILS).",
+            "(set SMTP_HOST, SMTP_USER, SMTP_PASS or SMTP_PASSWORD, "
+            "and BREACH_ALERT_EMAILS or BREACH_ALERT_RECIPIENTS).",
             excess.id,
         )
         return
