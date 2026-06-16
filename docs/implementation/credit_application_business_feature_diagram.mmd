@@ -1,0 +1,89 @@
+flowchart TB
+
+    classDef user fill:#FFE7A8,stroke:#C98300,color:#5F3900,stroke-width:2px;
+    classDef feature fill:#E8DBFF,stroke:#7A4AC7,color:#2D1857,stroke-width:2px,rx:14,ry:14;
+    classDef support fill:#D9F3FF,stroke:#2A7DAA,color:#0B3E58,stroke-width:2px,rx:14,ry:14;
+    classDef outcome fill:#DDF7E5,stroke:#2E9461,color:#11462F,stroke-width:2px,rx:14,ry:14;
+    classDef legend fill:#FFF6E8,stroke:#D19A2C,color:#6A4300,stroke-width:1.5px,rx:10,ry:10;
+
+    subgraph USERS[Business Users]
+        CO[Credit Officers]:::user
+        TR[Traders]:::user
+        RM[Risk Managers / Admins]:::user
+    end
+
+    subgraph CAPABILITIES[Core Business Capabilities]
+        direction LR
+
+        subgraph FOUNDATION[Credit Foundation]
+            CP[Counterparty Management]:::feature
+            LIM[Credit Limits & Headroom]:::feature
+            RAT[Ratings & Market Intelligence]:::feature
+        end
+
+        subgraph DECISIONING[Decisioning & Control]
+            PD[Pre-Deal Credit Check]:::feature
+            EXP[Exposure Monitoring]:::feature
+            BR[Breach & Review Workflow]:::feature
+        end
+
+        subgraph ENABLEMENT[Business Enablement]
+            DASH[Dashboard & Management Reporting]:::support
+            OPS[Configuration, AI Support & Help Center]:::support
+        end
+    end
+
+    subgraph OUTCOMES[Business Outcomes]
+        SAFE[Safer Deal Approval]:::outcome
+        VIS[Better Portfolio Visibility]:::outcome
+        CTRL[Stronger Credit Control]:::outcome
+        PROD[Faster User Productivity]:::outcome
+    end
+
+    CO --> CP
+    CO --> LIM
+    CO --> PD
+    CO --> EXP
+    CO --> BR
+    CO --> DASH
+
+    TR --> PD
+    TR --> EXP
+
+    RM --> LIM
+    RM --> BR
+    RM --> OPS
+    RM --> DASH
+
+    CP --> PD
+    LIM --> PD
+    RAT --> PD
+
+    LIM --> EXP
+    CP --> EXP
+    RAT --> EXP
+
+    PD --> BR
+    EXP --> BR
+
+    CP --> DASH
+    LIM --> DASH
+    EXP --> DASH
+    BR --> DASH
+    RAT --> DASH
+
+    OPS --> PROD
+    OPS --> CTRL
+    PD --> SAFE
+    EXP --> VIS
+    BR --> CTRL
+    DASH --> VIS
+    DASH --> PROD
+
+    subgraph LEGEND[Legend]
+        direction LR
+        L1[Business User]:::user
+        L2[Core Credit Feature]:::feature
+        L3[Support / Reporting Feature]:::support
+        L4[Business Outcome]:::outcome
+    end

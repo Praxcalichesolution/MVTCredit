@@ -436,6 +436,12 @@ except ImportError:
     logger.warning("api.market_data not yet available.")
 
 try:
+    from api.credit_notes import router as credit_notes_router
+    app.include_router(credit_notes_router, prefix="/api/credit-notes", tags=["Credit Notes"])
+except ImportError:
+    logger.warning("api.credit_notes not yet available.")
+
+try:
     from api.help import router as help_router
     app.include_router(help_router, prefix="/api/help", tags=["Help"])
 except ImportError:

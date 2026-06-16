@@ -8,7 +8,7 @@ import logging
 from sqlalchemy import inspect as sa_inspect, text as sa_text
 
 _log = logging.getLogger(__name__)
-STARTUP_MIGRATION_SIGNATURE = "2026-06-13-startup-v1"
+STARTUP_MIGRATION_SIGNATURE = "2026-06-16-startup-v2-credit-notes"
 STARTUP_MIGRATION_KEY = "system.startup_migration_signature"
 
 
@@ -138,6 +138,18 @@ def run_migrations(engine):
             "counterparty_documents",
             "CREATE INDEX idx_counterparty_documents_cp_uploaded ON counterparty_documents (counterparty_id, uploaded_at)",
             "CREATE INDEX IF NOT EXISTS idx_counterparty_documents_cp_uploaded ON counterparty_documents (counterparty_id, uploaded_at)",
+        ),
+        (
+            "idx_credit_notes_cp_status",
+            "credit_notes",
+            "CREATE INDEX idx_credit_notes_cp_status ON credit_notes (counterparty_id, status)",
+            "CREATE INDEX IF NOT EXISTS idx_credit_notes_cp_status ON credit_notes (counterparty_id, status)",
+        ),
+        (
+            "idx_credit_note_approvals_note",
+            "credit_note_approvals",
+            "CREATE INDEX idx_credit_note_approvals_note ON credit_note_approvals (credit_note_id, approval_order)",
+            "CREATE INDEX IF NOT EXISTS idx_credit_note_approvals_note ON credit_note_approvals (credit_note_id, approval_order)",
         ),
     ]
 
@@ -616,6 +628,144 @@ def run_migrations(engine):
                 conn.commit()
         except Exception as exc:
             _log.debug("Migration standalone-credit table creation skip: %s", exc)
+
+        if is_mssql:
+            credit_notes_sql = """
+                IF NOT EXISTS (
+                    SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'credit_notes'
+                )
+                CREATE TABLE credit_notes (
+                    id INT IDENTITY(1,1) PRIMARY KEY,
+                    counterparty_id INT NOT NULL,
+                    linked_limit_id INT NULL,
+                    linked_excess_id INT NULL,
+                    note_type NVARCHAR(80) NOT NULL DEFAULT 'Annual Review',
+                    title NVARCHAR(255) NOT NULL,
+                    recommendation NVARCHAR(40) NOT NULL DEFAULT 'Approve',
+                    summary NVARCHAR(MAX) NULL,
+                    rationale NVARCHAR(MAX) NULL,
+                    conditions NVARCHAR(MAX) NULL,
+                    requested_limit_amount FLOAT NULL,
+                    requested_tenor_days INT NULL,
+                    currency NVARCHAR(20) NOT NULL DEFAULT 'USD',
+                    status NVARCHAR(40) NOT NULL DEFAULT 'Draft',
+                    required_approvals INT NOT NULL DEFAULT 1,
+                    required_min_seniority NVARCHAR(80) NULL,
+                    four_eyes_required BIT DEFAULT 0,
+                    escalation_target_role NVARCHAR(120) NULL,
+                    created_by_user_id INT NULL,
+                    submitted_by_user_id INT NULL,
+                    final_decision_by_user_id INT NULL,
+                    submitted_at DATETIME2 NULL,
+                    final_decision_at DATETIME2 NULL,
+                    expires_at DATETIME2 NULL,
+                    created_at DATETIME2 DEFAULT GETDATE(),
+                    updated_at DATETIME2 DEFAULT GETDATE(),
+                    CONSTRAINT fk_credit_notes_counterparty FOREIGN KEY (counterparty_id) REFERENCES counterparties(id),
+                    CONSTRAINT fk_credit_notes_limit FOREIGN KEY (linked_limit_id) REFERENCES credit_limits(id),
+                    CONSTRAINT fk_credit_notes_excess FOREIGN KEY (linked_excess_id) REFERENCES excesses(id),
+                    CONSTRAINT fk_credit_notes_created_by FOREIGN KEY (created_by_user_id) REFERENCES users(id),
+                    CONSTRAINT fk_credit_notes_submitted_by FOREIGN KEY (submitted_by_user_id) REFERENCES users(id),
+                    CONSTRAINT fk_credit_notes_final_decision_by FOREIGN KEY (final_decision_by_user_id) REFERENCES users(id)
+                )
+            """
+            credit_notes_idx_sql = """
+                IF NOT EXISTS (
+                    SELECT * FROM sys.indexes WHERE name = 'idx_credit_notes_cp_status'
+                )
+                CREATE INDEX idx_credit_notes_cp_status
+                ON credit_notes (counterparty_id, status)
+            """
+            credit_note_approvals_sql = """
+                IF NOT EXISTS (
+                    SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'credit_note_approvals'
+                )
+                CREATE TABLE credit_note_approvals (
+                    id INT IDENTITY(1,1) PRIMARY KEY,
+                    credit_note_id INT NOT NULL,
+                    approver_user_id INT NOT NULL,
+                    decision NVARCHAR(40) NOT NULL,
+                    decision_notes NVARCHAR(MAX) NULL,
+                    approval_order INT NULL,
+                    decided_at DATETIME2 DEFAULT GETDATE(),
+                    CONSTRAINT fk_credit_note_approvals_note FOREIGN KEY (credit_note_id) REFERENCES credit_notes(id),
+                    CONSTRAINT fk_credit_note_approvals_approver FOREIGN KEY (approver_user_id) REFERENCES users(id)
+                )
+            """
+            credit_note_approvals_idx_sql = """
+                IF NOT EXISTS (
+                    SELECT * FROM sys.indexes WHERE name = 'idx_credit_note_approvals_note'
+                )
+                CREATE INDEX idx_credit_note_approvals_note
+                ON credit_note_approvals (credit_note_id, approval_order)
+            """
+        else:
+            credit_notes_sql = """
+                CREATE TABLE IF NOT EXISTS credit_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    counterparty_id INTEGER NOT NULL,
+                    linked_limit_id INTEGER,
+                    linked_excess_id INTEGER,
+                    note_type TEXT NOT NULL DEFAULT 'Annual Review',
+                    title TEXT NOT NULL,
+                    recommendation TEXT NOT NULL DEFAULT 'Approve',
+                    summary TEXT,
+                    rationale TEXT,
+                    conditions TEXT,
+                    requested_limit_amount REAL,
+                    requested_tenor_days INTEGER,
+                    currency TEXT NOT NULL DEFAULT 'USD',
+                    status TEXT NOT NULL DEFAULT 'Draft',
+                    required_approvals INTEGER NOT NULL DEFAULT 1,
+                    required_min_seniority TEXT,
+                    four_eyes_required INTEGER DEFAULT 0,
+                    escalation_target_role TEXT,
+                    created_by_user_id INTEGER,
+                    submitted_by_user_id INTEGER,
+                    final_decision_by_user_id INTEGER,
+                    submitted_at DATETIME,
+                    final_decision_at DATETIME,
+                    expires_at DATETIME,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (counterparty_id) REFERENCES counterparties(id),
+                    FOREIGN KEY (linked_limit_id) REFERENCES credit_limits(id),
+                    FOREIGN KEY (linked_excess_id) REFERENCES excesses(id),
+                    FOREIGN KEY (created_by_user_id) REFERENCES users(id),
+                    FOREIGN KEY (submitted_by_user_id) REFERENCES users(id),
+                    FOREIGN KEY (final_decision_by_user_id) REFERENCES users(id)
+                )
+            """
+            credit_notes_idx_sql = """
+                CREATE INDEX IF NOT EXISTS idx_credit_notes_cp_status
+                ON credit_notes (counterparty_id, status)
+            """
+            credit_note_approvals_sql = """
+                CREATE TABLE IF NOT EXISTS credit_note_approvals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    credit_note_id INTEGER NOT NULL,
+                    approver_user_id INTEGER NOT NULL,
+                    decision TEXT NOT NULL,
+                    decision_notes TEXT,
+                    approval_order INTEGER,
+                    decided_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (credit_note_id) REFERENCES credit_notes(id),
+                    FOREIGN KEY (approver_user_id) REFERENCES users(id)
+                )
+            """
+            credit_note_approvals_idx_sql = """
+                CREATE INDEX IF NOT EXISTS idx_credit_note_approvals_note
+                ON credit_note_approvals (credit_note_id, approval_order)
+            """
+        try:
+            with engine.connect() as conn:
+                conn.execute(sa_text(credit_notes_sql))
+                conn.execute(sa_text(credit_note_approvals_sql))
+                conn.execute(sa_text(credit_notes_idx_sql))
+                conn.execute(sa_text(credit_note_approvals_idx_sql))
+                conn.commit()
+        except Exception as exc:
+            _log.debug("Migration credit-note table creation skip: %s", exc)
 
         if "app_config" in existing_tables:
             try:

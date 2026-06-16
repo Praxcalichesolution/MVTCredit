@@ -1,0 +1,94 @@
+flowchart LR
+    classDef people fill:#FFE7A8,stroke:#C57B00,color:#5C3600,stroke-width:2px;
+    classDef source fill:#D8F0FF,stroke:#1E78A8,color:#0A3E5A,stroke-width:2px;
+    classDef process fill:#E6D8FF,stroke:#7A46C5,color:#2F175A,stroke-width:2px,rx:14,ry:14;
+    classDef store fill:#D9F7E4,stroke:#2E9461,color:#124A31,stroke-width:2px;
+    classDef output fill:#FFD9E8,stroke:#C94C77,color:#671F38,stroke-width:2px,rx:14,ry:14;
+    classDef control fill:#FFE8CC,stroke:#D47A00,color:#6E3D00,stroke-width:2px;
+
+    CO[Credit Officer]:::people
+    TR[Trader]:::people
+    RA[Risk / Admin]:::people
+    FEED[ETRM & Market Feeds]:::source
+    AI[AI Providers]:::source
+
+    CP[1. Manage Counterparties]:::process
+    LIM[2. Set Credit Limits]:::process
+    PD[3. Run Pre-Deal Check]:::process
+    MT[4. Capture Manual Trades]:::process
+    EXP[5. Update Exposures]:::process
+    USE[6. Recalculate Limit Usage]:::process
+    BR[7. Detect Breaches & Warnings]:::process
+    RAT[8. Maintain Ratings]:::process
+    MD[9. Maintain Market Data]:::process
+    CFG[10. Manage Rules, Thresholds & AI Settings]:::control
+
+    CORE[(Core Credit Records)]:::store
+    RISK[(Exposure & Limit Position)]:::store
+    GOV[(Audit, Compliance & AI Logs)]:::store
+
+    DASH[Dashboard & Management Views]:::output
+    ACT[Action Queues & Exception Workflow]:::output
+    COMP[Compliance & Oversight Reporting]:::output
+    HELP[Help Center & Business Guidance]:::output
+
+    CO --> CP
+    CO --> LIM
+    CO --> PD
+    CO --> DASH
+
+    TR --> PD
+    TR --> MT
+
+    RA --> CFG
+    RA --> COMP
+
+    FEED -->|trade, exposure, price inputs| EXP
+    FEED -->|market updates| MD
+    AI -->|summaries and recommendations| COMP
+
+    CP -->|counterparty master data| CORE
+    LIM -->|approved facilities| CORE
+    RAT -->|credit quality signals| CORE
+    MD -->|valuation context| CORE
+    MT -->|trade capture| CORE
+
+    CP --> PD
+    LIM --> PD
+    EXP --> PD
+    PD -->|approve / warn / reject| ACT
+
+    MT -->|trade impact| EXP
+    CORE -->|entity and line context| EXP
+    EXP -->|gross and net position| RISK
+
+    RISK --> USE
+    CORE --> USE
+    USE -->|updated utilization and headroom| RISK
+
+    RISK --> BR
+    CORE --> BR
+    BR -->|breach records and alerts| ACT
+    BR -->|exception signals| GOV
+
+    CORE --> DASH
+    RISK --> DASH
+    ACT --> DASH
+
+    CFG -->|operating rules and thresholds| PD
+    CFG -->|control settings| BR
+    CFG -->|runtime and governance settings| GOV
+
+    CORE --> COMP
+    RISK --> COMP
+    GOV --> COMP
+
+    CP --> HELP
+    LIM --> HELP
+    PD --> HELP
+    MT --> HELP
+    DASH --> HELP
+
+    RAT -->|watchlist and deterioration| DASH
+    MD -->|market context| DASH
+    AI -->|AI workflow evidence| GOV

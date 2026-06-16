@@ -502,7 +502,7 @@ function renderCounterpartyDetail(cp, requestId) {
         <section class="card counterparty-tab-card">
           <div class="card-body">
             <div class="counterparty-tab-strip" id="cp-tabs">
-              ${["overview", "limits", "ratings", "exposure", "breaches", "documents", "audit"].map((tab, index) => `
+              ${["overview", "limits", "credit-notes", "ratings", "exposure", "breaches", "documents", "audit"].map((tab, index) => `
                 <button class="counterparty-tab ${index === 0 ? "is-active" : ""}" data-tab="${tab}" onclick="switchCPTab('${tab}',this)">
                   ${titleCase(tab)}
                 </button>
@@ -536,6 +536,12 @@ function renderCounterpartyDetail(cp, requestId) {
     if (cachedTab?.value) {
       if (tab === "limits") {
         body.innerHTML = cachedTab.value.length ? renderCounterpartyLimitsTab(cachedTab.value) : emptyCounterpartyTab("No limits set for this counterparty yet.");
+      } else if (tab === "credit-notes") {
+        if (typeof window.renderCounterpartyCreditNotesTab === "function") {
+          body.innerHTML = window.renderCounterpartyCreditNotesTab(id, cachedTab.value);
+        } else {
+          body.innerHTML = emptyCounterpartyTab("Credit note workspace is still loading.");
+        }
       } else if (tab === "ratings") {
         body.innerHTML = renderCounterpartyRatingsTab(id, cachedTab.value);
       } else if (tab === "exposure") {
@@ -576,6 +582,15 @@ function renderCounterpartyDetail(cp, requestId) {
         const rows = Object.values(limits.by_type || {}).flat();
         setResourceCache(counterpartyTabCacheKey(id, tab), rows);
         body.innerHTML = rows.length ? renderCounterpartyLimitsTab(rows) : emptyCounterpartyTab("No limits set for this counterparty yet.");
+      } else if (tab === "credit-notes") {
+        await loadScreenScript("credit-notes");
+        const notes = await api("GET", `/credit-notes/?counterparty_id=${id}&limit=100`);
+        if (!isCurrentNavigation("counterparty-detail", requestId)) return;
+        const rows = notes.items || [];
+        setResourceCache(counterpartyTabCacheKey(id, tab), rows);
+        body.innerHTML = typeof window.renderCounterpartyCreditNotesTab === "function"
+          ? window.renderCounterpartyCreditNotesTab(id, rows)
+          : emptyCounterpartyTab("Credit note workspace is still loading.");
       } else if (tab === "ratings") {
         const ratings = await api("GET", `/ratings/counterparty/${id}`);
         if (!isCurrentNavigation("counterparty-detail", requestId)) return;

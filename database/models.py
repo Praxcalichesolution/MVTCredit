@@ -111,6 +111,7 @@ class Counterparty(Base):
     ratings = relationship("CreditRating", back_populates="counterparty")
     exposures = relationship("Exposure", back_populates="counterparty")
     exceeds = relationship("Excess", back_populates="counterparty")
+    credit_notes = relationship("CreditNote", back_populates="counterparty")
     parent = relationship(
         "Counterparty",
         back_populates="children",
@@ -218,6 +219,7 @@ class CreditLimit(Base):
         foreign_keys="LimitReallocation.to_limit_id",
     )
     exceeds = relationship("Excess", back_populates="limit")
+    credit_notes = relationship("CreditNote", back_populates="linked_limit")
 
     def __repr__(self):
         return (
@@ -376,6 +378,80 @@ class Excess(Base):
         return (
             f"<Excess id={self.id} counterparty_id={self.counterparty_id} "
             f"type={self.excess_type} status={self.status}>"
+        )
+
+
+class CreditNote(Base):
+    __tablename__ = "credit_notes"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    counterparty_id = Column(Integer, ForeignKey("counterparties.id"), nullable=False)
+    linked_limit_id = Column(Integer, ForeignKey("credit_limits.id"), nullable=True)
+    linked_excess_id = Column(Integer, ForeignKey("excesses.id"), nullable=True)
+    note_type = Column(String(80), nullable=False, default="Annual Review")
+    title = Column(String(255), nullable=False)
+    recommendation = Column(String(40), nullable=False, default="Approve")
+    summary = Column(Text, nullable=True)
+    rationale = Column(Text, nullable=True)
+    conditions = Column(Text, nullable=True)
+    requested_limit_amount = Column(Float, nullable=True)
+    requested_tenor_days = Column(Integer, nullable=True)
+    currency = Column(String(20), nullable=False, default="USD")
+    status = Column(String(40), nullable=False, default="Draft")  # Draft/Submitted/InReview/Approved/Rejected/Archived
+    required_approvals = Column(Integer, nullable=False, default=1)
+    required_min_seniority = Column(String(80), nullable=True)
+    four_eyes_required = Column(Boolean, default=False)
+    escalation_target_role = Column(String(120), nullable=True)
+    created_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    submitted_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    final_decision_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    submitted_at = Column(DateTime, nullable=True)
+    final_decision_at = Column(DateTime, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    counterparty = relationship("Counterparty", back_populates="credit_notes")
+    linked_limit = relationship("CreditLimit", back_populates="credit_notes")
+    linked_excess = relationship("Excess")
+    created_by = relationship("User", foreign_keys=[created_by_user_id])
+    submitted_by = relationship("User", foreign_keys=[submitted_by_user_id])
+    final_decision_by = relationship("User", foreign_keys=[final_decision_by_user_id])
+    approvals = relationship("CreditNoteApproval", back_populates="credit_note")
+
+    __table_args__ = (
+        Index("idx_credit_notes_cp_status", "counterparty_id", "status"),
+    )
+
+    def __repr__(self):
+        return (
+            f"<CreditNote id={self.id} counterparty_id={self.counterparty_id} "
+            f"type={self.note_type} status={self.status}>"
+        )
+
+
+class CreditNoteApproval(Base):
+    __tablename__ = "credit_note_approvals"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    credit_note_id = Column(Integer, ForeignKey("credit_notes.id"), nullable=False)
+    approver_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    decision = Column(String(40), nullable=False)  # Approved/Rejected
+    decision_notes = Column(Text, nullable=True)
+    approval_order = Column(Integer, nullable=True)
+    decided_at = Column(DateTime, server_default=func.now())
+
+    credit_note = relationship("CreditNote", back_populates="approvals")
+    approver = relationship("User")
+
+    __table_args__ = (
+        Index("idx_credit_note_approvals_note", "credit_note_id", "approval_order"),
+    )
+
+    def __repr__(self):
+        return (
+            f"<CreditNoteApproval id={self.id} credit_note_id={self.credit_note_id} "
+            f"decision={self.decision}>"
         )
 
 
