@@ -1,0 +1,24 @@
+{
+  "id": "counterparty-detail",
+  "title": "Counterparty Detail",
+  "screen": "counterparty-detail",
+  "category": "Credit",
+  "summary": "Detailed workspace for one counterparty covering overview, limits, ratings, documents, and audit history.",
+  "why_it_matters": "This is where you understand one name in depth before taking credit actions.",
+  "steps": [
+    "Open a counterparty from the Counterparties list.",
+    "Use the tabs to switch between overview, limits, ratings, documents, and audit.",
+    "Use AI support on the page when you need a quick brief or recommendation."
+  ],
+  "features": [
+    "Tabbed deep-dive view",
+    "Ratings and documents in context",
+    "Audit visibility"
+  ],
+  "quick_questions": [
+    "What does each tab on this page do?",
+    "How do I review a counterparty document?",
+    "How do I see audit history for this record?"
+  ],
+  "automation_examples": []
+}

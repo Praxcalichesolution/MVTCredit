@@ -1,0 +1,24 @@
+{
+  "id": "ai-ops",
+  "title": "AI Execution",
+  "screen": "ai-ops",
+  "category": "Support",
+  "summary": "Operational view of AI activity, execution traces, and behavior patterns.",
+  "why_it_matters": "Use this screen to understand how AI features are being used and whether they are operating as expected.",
+  "steps": [
+    "Open AI Execution from the left navigation.",
+    "Review recent agent runs and execution outcomes.",
+    "Use this alongside configuration when tuning prompts or providers."
+  ],
+  "features": [
+    "Execution visibility",
+    "Operational monitoring",
+    "Governance support"
+  ],
+  "quick_questions": [
+    "How do I monitor AI runs?",
+    "Where do I see execution issues?",
+    "How do I connect this to provider tuning?"
+  ],
+  "automation_examples": []
+}

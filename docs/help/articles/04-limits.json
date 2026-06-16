@@ -1,0 +1,25 @@
+{
+  "id": "limits",
+  "title": "Limits",
+  "screen": "limits",
+  "category": "Credit",
+  "summary": "Create, review, reserve, and bulk maintain counterparty credit limits.",
+  "why_it_matters": "This screen controls the approved exposure envelope for each counterparty and legal structure.",
+  "steps": [
+    "Use filters to find open, expiring, or high-utilisation limits.",
+    "Open a limit to review utilisation, reservations, and reallocations.",
+    "Use bulk upload for maintenance batches and use the delegation simulator in Config for approval logic."
+  ],
+  "features": [
+    "Live utilisation display",
+    "Reservations",
+    "Bulk upload",
+    "Grouped limit views"
+  ],
+  "quick_questions": [
+    "Which limits are nearly full?",
+    "How do I reserve headroom?",
+    "Where do I check delegation before changing a limit?"
+  ],
+  "automation_examples": []
+}

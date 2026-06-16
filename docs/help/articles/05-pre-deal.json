@@ -1,0 +1,24 @@
+{
+  "id": "pre-deal",
+  "title": "Pre-Deal Check",
+  "screen": "pre-deal",
+  "category": "Credit",
+  "summary": "Credit gate for checking whether a proposed trade fits within approved limits and policy.",
+  "why_it_matters": "Use this before approving a trade so you can catch headroom, tenor, and coverage problems early.",
+  "steps": [
+    "Enter the proposed trade attributes and run the check.",
+    "Review the result, blocking reasons, and warning reasons.",
+    "Use copilot advice if you want safer alternatives or a concise rationale."
+  ],
+  "features": [
+    "Blocking and warning reasons",
+    "Headroom visibility",
+    "AI advisory support"
+  ],
+  "quick_questions": [
+    "Why did this trade fail?",
+    "What is the available headroom?",
+    "What is a safer alternative structure?"
+  ],
+  "automation_examples": []
+}

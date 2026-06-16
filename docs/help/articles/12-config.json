@@ -1,0 +1,24 @@
+{
+  "id": "config",
+  "title": "Configuration",
+  "screen": "config",
+  "category": "Tools",
+  "summary": "Administrative center for AI settings, delegation rules, reference data, and user context tuning.",
+  "why_it_matters": "This is where the platform behavior is controlled and tuned for governance and productivity.",
+  "steps": [
+    "Use the Delegation tab to define or simulate approval authority rules.",
+    "Use the Reference Data tab to maintain controlled values like products and countries.",
+    "Use AI settings and AI Studio tabs to tune provider behavior and agent prompts."
+  ],
+  "features": [
+    "Delegation matrix",
+    "Reference data admin",
+    "AI controls"
+  ],
+  "quick_questions": [
+    "Where do I manage reference data?",
+    "How do I simulate delegation?",
+    "Where do I change the AI provider?"
+  ],
+  "automation_examples": []
+}

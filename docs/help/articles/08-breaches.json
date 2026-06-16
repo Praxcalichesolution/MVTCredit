@@ -1,0 +1,24 @@
+{
+  "id": "breaches",
+  "title": "Breaches",
+  "screen": "breaches",
+  "category": "Risk",
+  "summary": "Operational inbox for open excesses and limit/control breaches.",
+  "why_it_matters": "This is where the team triages, approves, rejects, or escalates exceptions.",
+  "steps": [
+    "Open the breaches inbox to review all active items.",
+    "Open an item for detail and decide whether to acknowledge, approve, reject, or escalate.",
+    "Use AI triage for faster first-pass reasoning when deciding next actions."
+  ],
+  "features": [
+    "Breach inbox",
+    "Status actions",
+    "AI triage notes"
+  ],
+  "quick_questions": [
+    "Which breaches need escalation?",
+    "How do I approve or reject a breach?",
+    "Where do I see the breach details?"
+  ],
+  "automation_examples": []
+}

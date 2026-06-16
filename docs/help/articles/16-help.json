@@ -1,0 +1,24 @@
+{
+  "id": "help",
+  "title": "Help Center",
+  "screen": "help",
+  "category": "Support",
+  "summary": "In-app documentation for features, workflows, navigation, and copilot-supported commands.",
+  "why_it_matters": "This gives users one place to learn the system and jump straight to the right workspace.",
+  "steps": [
+    "Use the search box to find a feature or workflow.",
+    "Open a documentation card to read the steps and quick questions.",
+    "Use the Open Screen button to go directly to the relevant workspace."
+  ],
+  "features": [
+    "Searchable feature documentation",
+    "Deep links into screens",
+    "Copilot command examples"
+  ],
+  "quick_questions": [
+    "Where do I manage manual trades?",
+    "How do I use delegation?",
+    "What can the copilot do for me?"
+  ],
+  "automation_examples": []
+}

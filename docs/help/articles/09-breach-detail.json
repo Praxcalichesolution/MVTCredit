@@ -1,0 +1,24 @@
+{
+  "id": "breach-detail",
+  "title": "Breach Detail",
+  "screen": "breach-detail",
+  "category": "Risk",
+  "summary": "Detailed action page for one breach or excess event.",
+  "why_it_matters": "This is where exception handling decisions are made and documented.",
+  "steps": [
+    "Open a breach from the Breaches inbox.",
+    "Review the key facts, amount, and status.",
+    "Choose the appropriate action such as acknowledge, approve, reject, or escalate."
+  ],
+  "features": [
+    "Single-breach review",
+    "Operational decision support",
+    "AI triage guidance"
+  ],
+  "quick_questions": [
+    "What should I review before approving this breach?",
+    "When should I escalate an item?",
+    "How do I interpret the AI triage note?"
+  ],
+  "automation_examples": []
+}

@@ -1,0 +1,26 @@
+{
+  "id": "market-data",
+  "title": "Market Data",
+  "screen": "market-data",
+  "category": "Tools",
+  "summary": "Maintain spot, forward, FX, IR, and volatility data used by standalone workflows.",
+  "why_it_matters": "This is the manual fallback for valuation inputs when automated market feeds are unavailable or need override support.",
+  "steps": [
+    "Create a new point with type, instrument, as-of time, tenor, and value.",
+    "Use strike when loading volatility-style points that need surface granularity.",
+    "Use bulk upload for larger maintenance batches."
+  ],
+  "features": [
+    "Point maintenance",
+    "Bulk upload",
+    "AI summary"
+  ],
+  "quick_questions": [
+    "How do I add a market data point?",
+    "How do I bulk load curves or FX points?",
+    "Where do I enter strike for vol data?"
+  ],
+  "automation_examples": [
+    "Create market data point: price_type=FX, instrument_key=USD/EUR, as_of_datetime=2026-06-12T12:00:00, tenor_label=Spot, value=1.12, quote_currency=USD, source=Manual, status=Active"
+  ]
+}

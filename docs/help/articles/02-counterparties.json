@@ -1,0 +1,25 @@
+{
+  "id": "counterparties",
+  "title": "Counterparties",
+  "screen": "counterparties",
+  "category": "Credit",
+  "summary": "Master data workspace for counterparties, hierarchy, documents, review posture, and audit trail.",
+  "why_it_matters": "This is where you maintain the legal entity record that every limit, rating, and exposure depends on.",
+  "steps": [
+    "Search or filter the counterparty list to find the entity you want to review.",
+    "Open a counterparty to view overview, limits, ratings, documents, and audit history.",
+    "Use bulk upload when onboarding multiple names from a spreadsheet."
+  ],
+  "features": [
+    "Counterparty detail tabs",
+    "Document upload",
+    "Review dates and ownership",
+    "Bulk onboarding support"
+  ],
+  "quick_questions": [
+    "How do I open the audit trail for a counterparty?",
+    "Where do I upload a counterparty document?",
+    "How do I bulk load counterparties?"
+  ],
+  "automation_examples": []
+}

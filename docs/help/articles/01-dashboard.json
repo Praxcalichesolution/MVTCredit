@@ -1,0 +1,24 @@
+{
+  "id": "dashboard",
+  "title": "Dashboard",
+  "screen": "dashboard",
+  "category": "Credit",
+  "summary": "Start-of-day portfolio view with exposure, utilisation, breaches, and priority signals.",
+  "why_it_matters": "Use this screen first to understand where risk is building before you approve new business.",
+  "steps": [
+    "Review total exposure, average utilisation, and open breaches in the top bar.",
+    "Use the dashboard cards and lists to identify watchlist names and the largest exposures.",
+    "Open counterparties or breaches directly from the dashboard for deeper action."
+  ],
+  "features": [
+    "Portfolio snapshot",
+    "Top exposure and breach visibility",
+    "Quick jump-off point into operational screens"
+  ],
+  "quick_questions": [
+    "What is most urgent right now?",
+    "Give me a morning brief.",
+    "Which counterparties need attention today?"
+  ],
+  "automation_examples": []
+}

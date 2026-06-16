@@ -1,0 +1,24 @@
+{
+  "id": "ratings",
+  "title": "Ratings",
+  "screen": "ratings",
+  "category": "Risk",
+  "summary": "Use the Ratings workspace to review alert signals across the portfolio, filter the ratings register, and drill into counterparty detail for full context.",
+  "why_it_matters": "Credit ratings inform delegation, limit appetite, and review posture.",
+  "steps": [
+    "Open Ratings from the left navigation.",
+    "Review the alert queue for negative watch, positive watch, or recent change items.",
+    "Filter the ratings register, then open a counterparty or add a new rating from the workspace."
+  ],
+  "features": [
+    "Cross-counterparty ratings register",
+    "Alert queue for ratings needing review",
+    "Drill-through into counterparty detail and history"
+  ],
+  "quick_questions": [
+    "Where do I add a rating?",
+    "How do I filter to watch or history items?",
+    "How do ratings affect delegation?"
+  ],
+  "automation_examples": []
+}

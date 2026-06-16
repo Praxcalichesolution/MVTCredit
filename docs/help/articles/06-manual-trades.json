@@ -1,0 +1,27 @@
+{
+  "id": "manual-trades",
+  "title": "Manual Trade Desk",
+  "screen": "manual-trades",
+  "category": "Tools",
+  "summary": "Capture missing trades, MTM overrides, and hypothetical scenarios when upstream feeds are incomplete.",
+  "why_it_matters": "This is the operational fallback workspace for standalone use when you still need exposure and control visibility.",
+  "steps": [
+    "Click New Manual Trade to capture a missing or manually managed trade.",
+    "Use MTM Source and Override Reason when you need to override a valuation input.",
+    "Use the hypothetical flag for what-if scenarios that should not persist as active exposure."
+  ],
+  "features": [
+    "Manual trade entry",
+    "Hypothetical scenarios",
+    "AI review",
+    "Bulk upload"
+  ],
+  "quick_questions": [
+    "How do I enter a missing trade?",
+    "How do I mark a scenario as hypothetical?",
+    "How do I bulk load manual trades?"
+  ],
+  "automation_examples": [
+    "Create manual trade: counterparty_id=1, internal_entity=US Power, trade_type=Physical, product=Power, direction=Buy, notional_volume=10, volume_unit=MWh, trade_date=2026-06-12, delivery_start=2026-06-12, delivery_end=2026-06-30, price_type=Fixed, fixed_price=50, trade_currency=USD, current_mtm=12000"
+  ]
+}

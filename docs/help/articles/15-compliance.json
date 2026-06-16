@@ -1,0 +1,24 @@
+{
+  "id": "compliance",
+  "title": "Compliance",
+  "screen": "compliance",
+  "category": "Support",
+  "summary": "Audit and compliance-oriented view across controls, AI operations, and traceability surfaces.",
+  "why_it_matters": "This supports governance, reviewability, and control evidence across the application.",
+  "steps": [
+    "Open Compliance from the left navigation.",
+    "Review the available audit and observability information.",
+    "Use this page when you need evidence for change, approval, or AI usage review."
+  ],
+  "features": [
+    "Audit-friendly views",
+    "Control evidence support",
+    "Observability linkage"
+  ],
+  "quick_questions": [
+    "Where do I find audit evidence?",
+    "How do I review AI-related compliance data?",
+    "What is tracked here versus on the business screens?"
+  ],
+  "automation_examples": []
+}

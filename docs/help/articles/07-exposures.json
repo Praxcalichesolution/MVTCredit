@@ -1,0 +1,24 @@
+{
+  "id": "exposures",
+  "title": "Exposures",
+  "screen": "exposures",
+  "category": "Risk",
+  "summary": "Exposure view for concentration, bucket profile, and portfolio pressure analysis.",
+  "why_it_matters": "This screen shows where current market and settlement risk is concentrated.",
+  "steps": [
+    "Review net and gross exposure distribution across counterparties and buckets.",
+    "Use the page-level AI brief for concentration and narrative summaries.",
+    "Drill into counterparties from the highest-exposure names."
+  ],
+  "features": [
+    "Exposure summary",
+    "Concentration visibility",
+    "AI narrative support"
+  ],
+  "quick_questions": [
+    "Where is concentration highest?",
+    "What changed today in exposures?",
+    "Which names dominate net exposure?"
+  ],
+  "automation_examples": []
+}

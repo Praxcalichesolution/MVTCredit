@@ -1,0 +1,66 @@
+app:
+  name: MVT-Credit
+  tagline: "ETRM Credit Management System"
+  version: "1.0.0"
+
+ai:
+  provider: claude
+  model: claude-sonnet-4-6
+  local_url: http://localhost:1234/v1
+  local_model: llama-3.1-8b-instruct
+  stream: true
+  max_tokens: 2048
+  temperature: 0.3
+  system_prompt_prefix: "You are an AI credit management assistant for the MVT-Credit ETRM platform."
+
+database:
+  url: mssql+pyodbc://USERNAME:PASSWORD@localhost:1433/MVT_Credit?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
+  wal_mode: false
+  timeout: 30
+  pool_size: 10
+
+credit:
+  base_currency: USD
+  default_tenor_buckets:
+    - "<1M"
+    - "1-3M"
+    - "3-6M"
+    - "6M-1Y"
+    - ">1Y"
+  reservation_expiry_minutes: 30
+  breach_check_interval_seconds: 60
+
+alerts:
+  breach_email_enabled: true
+  smtp_host: smtp.company.com
+  smtp_port: 587
+  smtp_user: alerts@company.com
+  smtp_password: your_smtp_password
+  breach_recipients:
+    - credit-team@company.com
+
+ui:
+  dashboard_theme: dark
+  risk_colours:
+    green: "#22c55e"
+    amber: "#f59e0b"
+    red: "#ef4444"
+    critical: "#7c3aed"
+    watchlist: "#3b82f6"
+  utilisation_warn_pct: 75
+  utilisation_breach_pct: 90
+
+delegation:
+  matrix:
+    analyst:
+      max_limit: 1000000
+      max_tenor_days: 90
+    officer:
+      max_limit: 5000000
+      max_tenor_days: 365
+    senior:
+      max_limit: 25000000
+      max_tenor_days: 730
+    head:
+      max_limit: 100000000
+      max_tenor_days: 1825

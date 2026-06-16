@@ -1,0 +1,430 @@
+[
+  {
+    "id": "dashboard",
+    "title": "Dashboard",
+    "screen": "dashboard",
+    "category": "Credit",
+    "summary": "Start-of-day portfolio view with exposure, utilisation, breaches, and priority signals.",
+    "why_it_matters": "Use this screen first to understand where risk is building before you approve new business.",
+    "steps": [
+      "Review total exposure, average utilisation, and open breaches in the top bar.",
+      "Use the dashboard cards and lists to identify watchlist names and the largest exposures.",
+      "Open counterparties or breaches directly from the dashboard for deeper action."
+    ],
+    "features": [
+      "Portfolio snapshot",
+      "Top exposure and breach visibility",
+      "Quick jump-off point into operational screens"
+    ],
+    "quick_questions": [
+      "What is most urgent right now?",
+      "Give me a morning brief.",
+      "Which counterparties need attention today?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "counterparties",
+    "title": "Counterparties",
+    "screen": "counterparties",
+    "category": "Credit",
+    "summary": "Master data workspace for counterparties, hierarchy, documents, review posture, and audit trail.",
+    "why_it_matters": "This is where you maintain the legal entity record that every limit, rating, and exposure depends on.",
+    "steps": [
+      "Search or filter the counterparty list to find the entity you want to review.",
+      "Open a counterparty to view overview, limits, ratings, documents, and audit history.",
+      "Use bulk upload when onboarding multiple names from a spreadsheet."
+    ],
+    "features": [
+      "Counterparty detail tabs",
+      "Document upload",
+      "Review dates and ownership",
+      "Bulk onboarding support"
+    ],
+    "quick_questions": [
+      "How do I open the audit trail for a counterparty?",
+      "Where do I upload a counterparty document?",
+      "How do I bulk load counterparties?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "counterparty-detail",
+    "title": "Counterparty Detail",
+    "screen": "counterparty-detail",
+    "category": "Credit",
+    "summary": "Detailed workspace for one counterparty covering overview, limits, ratings, documents, and audit history.",
+    "why_it_matters": "This is where you understand one name in depth before taking credit actions.",
+    "steps": [
+      "Open a counterparty from the Counterparties list.",
+      "Use the tabs to switch between overview, limits, ratings, documents, and audit.",
+      "Use AI support on the page when you need a quick brief or recommendation."
+    ],
+    "features": [
+      "Tabbed deep-dive view",
+      "Ratings and documents in context",
+      "Audit visibility"
+    ],
+    "quick_questions": [
+      "What does each tab on this page do?",
+      "How do I review a counterparty document?",
+      "How do I see audit history for this record?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "limits",
+    "title": "Limits",
+    "screen": "limits",
+    "category": "Credit",
+    "summary": "Create, review, reserve, and bulk maintain counterparty credit limits.",
+    "why_it_matters": "This screen controls the approved exposure envelope for each counterparty and legal structure.",
+    "steps": [
+      "Use filters to find open, expiring, or high-utilisation limits.",
+      "Open a limit to review utilisation, reservations, and reallocations.",
+      "Use bulk upload for maintenance batches and use the delegation simulator in Config for approval logic."
+    ],
+    "features": [
+      "Live utilisation display",
+      "Reservations",
+      "Bulk upload",
+      "Grouped limit views"
+    ],
+    "quick_questions": [
+      "Which limits are nearly full?",
+      "How do I reserve headroom?",
+      "Where do I check delegation before changing a limit?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "pre-deal",
+    "title": "Pre-Deal Check",
+    "screen": "pre-deal",
+    "category": "Credit",
+    "summary": "Credit gate for checking whether a proposed trade fits within approved limits and policy.",
+    "why_it_matters": "Use this before approving a trade so you can catch headroom, tenor, and coverage problems early.",
+    "steps": [
+      "Enter the proposed trade attributes and run the check.",
+      "Review the result, blocking reasons, and warning reasons.",
+      "Use copilot advice if you want safer alternatives or a concise rationale."
+    ],
+    "features": [
+      "Blocking and warning reasons",
+      "Headroom visibility",
+      "AI advisory support"
+    ],
+    "quick_questions": [
+      "Why did this trade fail?",
+      "What is the available headroom?",
+      "What is a safer alternative structure?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "manual-trades",
+    "title": "Manual Trade Desk",
+    "screen": "manual-trades",
+    "category": "Tools",
+    "summary": "Capture missing trades, MTM overrides, and hypothetical scenarios when upstream feeds are incomplete.",
+    "why_it_matters": "This is the operational fallback workspace for standalone use when you still need exposure and control visibility.",
+    "steps": [
+      "Click New Manual Trade to capture a missing or manually managed trade.",
+      "Use MTM Source and Override Reason when you need to override a valuation input.",
+      "Use the hypothetical flag for what-if scenarios that should not persist as active exposure."
+    ],
+    "features": [
+      "Manual trade entry",
+      "Hypothetical scenarios",
+      "AI review",
+      "Bulk upload"
+    ],
+    "quick_questions": [
+      "How do I enter a missing trade?",
+      "How do I mark a scenario as hypothetical?",
+      "How do I bulk load manual trades?"
+    ],
+    "automation_examples": [
+      "Create manual trade: counterparty_id=1, internal_entity=US Power, trade_type=Physical, product=Power, direction=Buy, notional_volume=10, volume_unit=MWh, trade_date=2026-06-12, delivery_start=2026-06-12, delivery_end=2026-06-30, price_type=Fixed, fixed_price=50, trade_currency=USD, current_mtm=12000"
+    ]
+  },
+  {
+    "id": "exposures",
+    "title": "Exposures",
+    "screen": "exposures",
+    "category": "Risk",
+    "summary": "Exposure view for concentration, bucket profile, portfolio pressure analysis, and organization umbrella drill-down.",
+    "why_it_matters": "This screen shows where current market and settlement risk is concentrated and how related legal entities roll up under one organization umbrella.",
+    "steps": [
+      "Review net and gross exposure distribution across counterparties and buckets.",
+      "Use the Organization Umbrella Exposure section to compare rolled-up group exposure against the parent umbrella cap.",
+      "Select a group or legal entity in the tree to see drill-down detail, headroom, and direct limit lines.",
+      "Use the page-level AI brief for concentration and narrative summaries.",
+      "Drill into counterparties from the highest-exposure names."
+    ],
+    "features": [
+      "Exposure summary",
+      "Concentration visibility",
+      "Organization umbrella tree",
+      "Group headroom and utilization",
+      "AI narrative support"
+    ],
+    "quick_questions": [
+      "Where is concentration highest?",
+      "How do I see Shell group exposure?",
+      "Where is the organization umbrella tree?",
+      "What changed today in exposures?",
+      "Which names dominate net exposure?"
+    ],
+    "automation_examples": [
+      "Show the organization umbrella exposure for Shell Group and drill into Shell Trading US Company.",
+      "Open the Exposures screen and explain which child entities are consuming the Shell umbrella cap."
+    ]
+  },
+  {
+    "id": "organization-umbrella",
+    "title": "Organization Umbrella Exposure",
+    "screen": "exposures",
+    "category": "Risk",
+    "summary": "Tree-view workspace for parent groups, subsidiaries, rolled-up exposure, umbrella caps, and headroom control.",
+    "why_it_matters": "Use this when one economic organization has multiple trading entities and you must control total group credit appetite, not only individual legal-entity lines.",
+    "steps": [
+      "Open Exposures and go to the Organization Umbrella Exposure section.",
+      "Select the top group node such as Shell Group to review total rolled-up net exposure and umbrella headroom.",
+      "Click a subsidiary in the tree to see its own exposure, direct limit line, and contribution to the whole organization."
+    ],
+    "features": [
+      "Tree view by group and legal entity",
+      "Rolled-up net and gross exposure",
+      "Umbrella cap, utilization, and headroom",
+      "Child drill-down and direct limit-line detail"
+    ],
+    "quick_questions": [
+      "How do I drill into Shell subsidiaries from the umbrella tree?",
+      "Which child entity is using the most Shell headroom?",
+      "Why would a Shell manual trade be blocked at the group level?"
+    ],
+    "automation_examples": [
+      "Take me to the Shell organization umbrella view.",
+      "Open the Shell umbrella tree and summarize the remaining headroom."
+    ]
+  },
+  {
+    "id": "breaches",
+    "title": "Breaches",
+    "screen": "breaches",
+    "category": "Risk",
+    "summary": "Operational inbox for open excesses and limit/control breaches.",
+    "why_it_matters": "This is where the team triages, approves, rejects, or escalates exceptions.",
+    "steps": [
+      "Open the breaches inbox to review all active items.",
+      "Open an item for detail and decide whether to acknowledge, approve, reject, or escalate.",
+      "Use AI triage for faster first-pass reasoning when deciding next actions."
+    ],
+    "features": [
+      "Breach inbox",
+      "Status actions",
+      "AI triage notes"
+    ],
+    "quick_questions": [
+      "Which breaches need escalation?",
+      "How do I approve or reject a breach?",
+      "Where do I see the breach details?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "breach-detail",
+    "title": "Breach Detail",
+    "screen": "breach-detail",
+    "category": "Risk",
+    "summary": "Detailed action page for one breach or excess event.",
+    "why_it_matters": "This is where exception handling decisions are made and documented.",
+    "steps": [
+      "Open a breach from the Breaches inbox.",
+      "Review the key facts, amount, and status.",
+      "Choose the appropriate action such as acknowledge, approve, reject, or escalate."
+    ],
+    "features": [
+      "Single-breach review",
+      "Operational decision support",
+      "AI triage guidance"
+    ],
+    "quick_questions": [
+      "What should I review before approving this breach?",
+      "When should I escalate an item?",
+      "How do I interpret the AI triage note?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "ratings",
+    "title": "Ratings",
+    "screen": "ratings",
+    "category": "Risk",
+    "summary": "Use the Ratings workspace to review alert signals across the portfolio, filter the ratings register, and drill into counterparty detail for full context.",
+    "why_it_matters": "Credit ratings inform delegation, limit appetite, and review posture.",
+    "steps": [
+      "Open Ratings from the left navigation.",
+      "Review the alert queue for negative watch, positive watch, or recent change items.",
+      "Filter the ratings register, then open a counterparty or add a new rating from the workspace."
+    ],
+    "features": [
+      "Cross-counterparty ratings register",
+      "Alert queue for ratings needing review",
+      "Drill-through into counterparty detail and history"
+    ],
+    "quick_questions": [
+      "Where do I add a rating?",
+      "How do I filter to watch or history items?",
+      "How do ratings affect delegation?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "market-data",
+    "title": "Market Data",
+    "screen": "market-data",
+    "category": "Tools",
+    "summary": "Maintain spot, forward, FX, IR, and volatility data used by standalone workflows.",
+    "why_it_matters": "This is the manual fallback for valuation inputs when automated market feeds are unavailable or need override support.",
+    "steps": [
+      "Create a new point with type, instrument, as-of time, tenor, and value.",
+      "Use strike when loading volatility-style points that need surface granularity.",
+      "Use bulk upload for larger maintenance batches."
+    ],
+    "features": [
+      "Point maintenance",
+      "Bulk upload",
+      "AI summary"
+    ],
+    "quick_questions": [
+      "How do I add a market data point?",
+      "How do I bulk load curves or FX points?",
+      "Where do I enter strike for vol data?"
+    ],
+    "automation_examples": [
+      "Create market data point: price_type=FX, instrument_key=USD/EUR, as_of_datetime=2026-06-12T12:00:00, tenor_label=Spot, value=1.12, quote_currency=USD, source=Manual, status=Active"
+    ]
+  },
+  {
+    "id": "config",
+    "title": "Configuration",
+    "screen": "config",
+    "category": "Tools",
+    "summary": "Administrative center for AI settings, delegation rules, reference data, and user context tuning.",
+    "why_it_matters": "This is where the platform behavior is controlled and tuned for governance and productivity.",
+    "steps": [
+      "Use the Delegation tab to define or simulate approval authority rules.",
+      "Use the Reference Data tab to maintain controlled values like products and countries.",
+      "Use AI settings and AI Studio tabs to tune provider behavior and agent prompts."
+    ],
+    "features": [
+      "Delegation matrix",
+      "Reference data admin",
+      "AI controls"
+    ],
+    "quick_questions": [
+      "Where do I manage reference data?",
+      "How do I simulate delegation?",
+      "Where do I change the AI provider?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "agent-registry",
+    "title": "Agent Registry",
+    "screen": "agent-registry",
+    "category": "Support",
+    "summary": "Directory of configured AI agents and what each one is responsible for.",
+    "why_it_matters": "Use this screen to understand which agents are active and what business purpose they serve.",
+    "steps": [
+      "Open Agent Registry from the left navigation.",
+      "Review the listed agents, their categories, and descriptions.",
+      "Use this page when deciding which AI behavior to tune in configuration."
+    ],
+    "features": [
+      "Agent inventory",
+      "Ownership clarity",
+      "Prompt-governance support"
+    ],
+    "quick_questions": [
+      "What does each agent do?",
+      "Which agent powers chat?",
+      "Where do I change agent behavior?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "ai-ops",
+    "title": "AI Execution",
+    "screen": "ai-ops",
+    "category": "Support",
+    "summary": "Operational view of AI activity, execution traces, and behavior patterns.",
+    "why_it_matters": "Use this screen to understand how AI features are being used and whether they are operating as expected.",
+    "steps": [
+      "Open AI Execution from the left navigation.",
+      "Review recent agent runs and execution outcomes.",
+      "Use this alongside configuration when tuning prompts or providers."
+    ],
+    "features": [
+      "Execution visibility",
+      "Operational monitoring",
+      "Governance support"
+    ],
+    "quick_questions": [
+      "How do I monitor AI runs?",
+      "Where do I see execution issues?",
+      "How do I connect this to provider tuning?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "compliance",
+    "title": "Compliance",
+    "screen": "compliance",
+    "category": "Support",
+    "summary": "Audit and compliance-oriented view across controls, AI operations, and traceability surfaces.",
+    "why_it_matters": "This supports governance, reviewability, and control evidence across the application.",
+    "steps": [
+      "Open Compliance from the left navigation.",
+      "Review the available audit and observability information.",
+      "Use this page when you need evidence for change, approval, or AI usage review."
+    ],
+    "features": [
+      "Audit-friendly views",
+      "Control evidence support",
+      "Observability linkage"
+    ],
+    "quick_questions": [
+      "Where do I find audit evidence?",
+      "How do I review AI-related compliance data?",
+      "What is tracked here versus on the business screens?"
+    ],
+    "automation_examples": []
+  },
+  {
+    "id": "help",
+    "title": "Help Center",
+    "screen": "help",
+    "category": "Support",
+    "summary": "In-app documentation for features, workflows, navigation, and copilot-supported commands.",
+    "why_it_matters": "This gives users one place to learn the system and jump straight to the right workspace.",
+    "steps": [
+      "Use the search box to find a feature or workflow.",
+      "Open a documentation card to read the steps and quick questions.",
+      "Use the Open Screen button to go directly to the relevant workspace."
+    ],
+    "features": [
+      "Searchable feature documentation",
+      "Deep links into screens",
+      "Copilot command examples"
+    ],
+    "quick_questions": [
+      "Where do I manage manual trades?",
+      "How do I use delegation?",
+      "What can the copilot do for me?"
+    ],
+    "automation_examples": []
+  }
+]

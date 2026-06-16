@@ -1,0 +1,24 @@
+{
+  "id": "agent-registry",
+  "title": "Agent Registry",
+  "screen": "agent-registry",
+  "category": "Support",
+  "summary": "Directory of configured AI agents and what each one is responsible for.",
+  "why_it_matters": "Use this screen to understand which agents are active and what business purpose they serve.",
+  "steps": [
+    "Open Agent Registry from the left navigation.",
+    "Review the listed agents, their categories, and descriptions.",
+    "Use this page when deciding which AI behavior to tune in configuration."
+  ],
+  "features": [
+    "Agent inventory",
+    "Ownership clarity",
+    "Prompt-governance support"
+  ],
+  "quick_questions": [
+    "What does each agent do?",
+    "Which agent powers chat?",
+    "Where do I change agent behavior?"
+  ],
+  "automation_examples": []
+}
