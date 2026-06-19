@@ -3,6 +3,7 @@ calculators/exposure.py — Pure Python exposure calculations.
 No HTTP, no AI. All amounts as float.
 """
 import logging
+from datetime import date, datetime
 from typing import Dict, Iterable, List, Optional
 
 log = logging.getLogger("mvt_credit.calculators")
@@ -133,6 +134,300 @@ def calc_total_exposure_summary(db) -> List[dict]:
 
     rows.sort(key=lambda x: x["total_net_exposure"], reverse=True)
     return rows
+
+
+def _coerce_datetime(value) -> Optional[datetime]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day)
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            return datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    return None
+
+
+def _month_floor(value) -> Optional[date]:
+    dt_value = _coerce_datetime(value)
+    if not dt_value:
+        return None
+    return date(dt_value.year, dt_value.month, 1)
+
+
+def _parse_month_filter(value: Optional[str], field_name: str) -> Optional[date]:
+    if value is None:
+        return None
+
+    text = str(value).strip()
+    if not text:
+        return None
+
+    if len(text) == 7 and text[4] == "-":
+        try:
+            return date(int(text[:4]), int(text[5:7]), 1)
+        except ValueError as exc:
+            raise ValueError(f"{field_name} must be YYYY-MM or an ISO date") from exc
+
+    parsed = _coerce_datetime(text)
+    if parsed:
+        return date(parsed.year, parsed.month, 1)
+
+    raise ValueError(f"{field_name} must be YYYY-MM or an ISO date")
+
+
+def _manual_trade_id_from_source(source: Optional[str]) -> Optional[int]:
+    text = str(source or "").strip()
+    if not text.startswith("ManualTrade:"):
+        return None
+    try:
+        return int(text.split(":", 1)[1])
+    except (TypeError, ValueError):
+        return None
+
+
+def _source_family(source: Optional[str]) -> str:
+    text = str(source or "").strip()
+    if not text:
+        return "Unknown"
+    if text.startswith("ManualTrade:"):
+        return "ManualTrade"
+    if ":" in text:
+        prefix, _ = text.split(":", 1)
+        prefix = prefix.strip()
+        if prefix:
+            return prefix
+    return text
+
+
+def _clean_dimension_value(value: Optional[str], fallback: str) -> str:
+    text = str(value or "").strip()
+    return text if text else fallback
+
+
+def _infer_product(exposure, manual_trade) -> tuple[str, str]:
+    if manual_trade and getattr(manual_trade, "product", None):
+        return _clean_dimension_value(manual_trade.product, "Unspecified"), "manual_trade.product"
+    return "Unspecified", "unmapped"
+
+
+def _infer_contract_month(exposure, manual_trade) -> tuple[Optional[date], str]:
+    if manual_trade:
+        for field_name in ("delivery_start", "delivery_end", "trade_date"):
+            month_value = _month_floor(getattr(manual_trade, field_name, None))
+            if month_value:
+                return month_value, f"manual_trade.{field_name}"
+
+    for field_name in ("bucket_date", "as_of_datetime"):
+        month_value = _month_floor(getattr(exposure, field_name, None))
+        if month_value:
+            return month_value, f"exposure.{field_name}"
+
+    return None, "unknown"
+
+
+def get_exposure_by_contract_month(
+    db,
+    *,
+    counterparty_id: Optional[int] = None,
+    product: Optional[str] = None,
+    internal_entity: Optional[str] = None,
+    month_from: Optional[str] = None,
+    month_to: Optional[str] = None,
+    include_details: bool = True,
+) -> dict:
+    from database.models import Counterparty, Exposure, ManualTrade
+
+    month_from_floor = _parse_month_filter(month_from, "month_from")
+    month_to_floor = _parse_month_filter(month_to, "month_to")
+    if month_from_floor and month_to_floor and month_from_floor > month_to_floor:
+        raise ValueError("month_from must be earlier than or equal to month_to")
+
+    product_filter = str(product or "").strip().lower()
+    internal_entity_filter = str(internal_entity or "").strip().lower()
+
+    query = (
+        db.query(Exposure, Counterparty)
+        .join(Counterparty, Counterparty.id == Exposure.counterparty_id)
+    )
+    if counterparty_id is not None:
+        query = query.filter(Exposure.counterparty_id == counterparty_id)
+    if internal_entity_filter:
+        query = query.filter(Exposure.internal_entity.isnot(None))
+
+    source_rows = query.all()
+    manual_trade_ids = sorted({
+        manual_trade_id
+        for exposure, _counterparty in source_rows
+        for manual_trade_id in [_manual_trade_id_from_source(exposure.source)]
+        if manual_trade_id is not None
+    })
+    manual_trade_map = {
+        trade.id: trade
+        for trade in (
+            db.query(ManualTrade)
+            .filter(ManualTrade.id.in_(manual_trade_ids))
+            .all()
+            if manual_trade_ids else []
+        )
+    }
+
+    grouped_rows: dict[tuple[str, str], dict] = {}
+    available_products = set()
+    available_contract_months = set()
+    total_counterparty_ids = set()
+
+    for exposure, counterparty in source_rows:
+        manual_trade = manual_trade_map.get(_manual_trade_id_from_source(exposure.source))
+        inferred_product, product_source = _infer_product(exposure, manual_trade)
+        inferred_contract_month, contract_month_source = _infer_contract_month(exposure, manual_trade)
+        contract_month_label = inferred_contract_month.isoformat()[:7] if inferred_contract_month else "Unknown"
+
+        if internal_entity_filter:
+            row_internal_entity = str(exposure.internal_entity or "").strip().lower()
+            if row_internal_entity != internal_entity_filter:
+                continue
+        if product_filter and inferred_product.lower() != product_filter:
+            continue
+        if month_from_floor or month_to_floor:
+            if inferred_contract_month is None:
+                continue
+            if month_from_floor and inferred_contract_month < month_from_floor:
+                continue
+            if month_to_floor and inferred_contract_month > month_to_floor:
+                continue
+
+        available_products.add(inferred_product)
+        if inferred_contract_month:
+            available_contract_months.add(contract_month_label)
+        total_counterparty_ids.add(int(counterparty.id))
+
+        group_key = (inferred_product, contract_month_label)
+        group = grouped_rows.setdefault(group_key, {
+            "product": inferred_product,
+            "contract_month": contract_month_label,
+            "gross_exposure": 0.0,
+            "net_exposure": 0.0,
+            "row_count": 0,
+            "product_sources": set(),
+            "contract_month_sources": set(),
+            "counterparty_ids": set(),
+            "counterparties": {},
+            "manual_trade_ids": set(),
+            "internal_entities": set(),
+            "currencies": set(),
+            "source_types": set(),
+            "source_keys": set(),
+            "as_of_min": None,
+            "as_of_max": None,
+            "_sort_contract_month": inferred_contract_month,
+        })
+
+        group["gross_exposure"] += float(
+            exposure.total_gross_exposure if exposure.total_gross_exposure is not None else exposure.gross_mtm or 0.0
+        )
+        group["net_exposure"] += float(
+            exposure.total_net_exposure if exposure.total_net_exposure is not None else exposure.net_mtm or 0.0
+        )
+        group["row_count"] += 1
+        group["product_sources"].add(product_source)
+        group["contract_month_sources"].add(contract_month_source)
+        group["counterparty_ids"].add(int(counterparty.id))
+        group["counterparties"][int(counterparty.id)] = {
+            "counterparty_id": int(counterparty.id),
+            "legal_name": counterparty.legal_name,
+            "short_name": counterparty.short_name,
+            "group_id": counterparty.group_id,
+            "parent_id": counterparty.parent_id,
+        }
+        manual_trade_id = _manual_trade_id_from_source(exposure.source)
+        if manual_trade_id is not None:
+            group["manual_trade_ids"].add(manual_trade_id)
+        if exposure.internal_entity:
+            group["internal_entities"].add(str(exposure.internal_entity).strip())
+        group["currencies"].add(_clean_dimension_value(exposure.currency, "USD"))
+        group["source_types"].add(_source_family(exposure.source))
+        group["source_keys"].add(_clean_dimension_value(exposure.source, "Unknown"))
+
+        as_of_value = _coerce_datetime(exposure.as_of_datetime)
+        if as_of_value is not None:
+            if group["as_of_min"] is None or as_of_value < group["as_of_min"]:
+                group["as_of_min"] = as_of_value
+            if group["as_of_max"] is None or as_of_value > group["as_of_max"]:
+                group["as_of_max"] = as_of_value
+
+    serialised_rows = []
+    for row in grouped_rows.values():
+        counterparties = sorted(
+            row["counterparties"].values(),
+            key=lambda item: ((item.get("legal_name") or "").lower(), item["counterparty_id"]),
+        )
+        serialised = {
+            "product": row["product"],
+            "contract_month": row["contract_month"],
+            "gross_exposure": round(float(row["gross_exposure"] or 0.0), 2),
+            "net_exposure": round(float(row["net_exposure"] or 0.0), 2),
+            "counterparty_count": len(row["counterparty_ids"]),
+            "row_count": int(row["row_count"]),
+            "product_sources": sorted(row["product_sources"]),
+            "contract_month_sources": sorted(row["contract_month_sources"]),
+            "internal_entities": sorted(row["internal_entities"]),
+            "currencies": sorted(row["currencies"]),
+            "source_types": sorted(row["source_types"]),
+            "as_of_min": row["as_of_min"].isoformat() if row["as_of_min"] else None,
+            "as_of_max": row["as_of_max"].isoformat() if row["as_of_max"] else None,
+            "_sort_contract_month": row["_sort_contract_month"],
+        }
+        if include_details:
+            serialised["counterparty_ids"] = sorted(row["counterparty_ids"])
+            serialised["counterparties"] = counterparties
+            serialised["manual_trade_ids"] = sorted(row["manual_trade_ids"])
+            serialised["source_keys"] = sorted(row["source_keys"])
+        serialised_rows.append(serialised)
+
+    serialised_rows.sort(
+        key=lambda row: (
+            row["_sort_contract_month"] is None,
+            row["_sort_contract_month"] or date.max,
+            (row["product"] or "").lower(),
+            -row["net_exposure"],
+            -row["gross_exposure"],
+        )
+    )
+    for row in serialised_rows:
+        row.pop("_sort_contract_month", None)
+
+    return {
+        "rows": serialised_rows,
+        "count": len(serialised_rows),
+        "filters_applied": {
+            "counterparty_id": counterparty_id,
+            "product": product,
+            "internal_entity": internal_entity,
+            "month_from": month_from_floor.isoformat()[:7] if month_from_floor else None,
+            "month_to": month_to_floor.isoformat()[:7] if month_to_floor else None,
+            "include_details": bool(include_details),
+        },
+        "totals": {
+            "gross_exposure": round(sum(row["gross_exposure"] for row in serialised_rows), 2),
+            "net_exposure": round(sum(row["net_exposure"] for row in serialised_rows), 2),
+            "counterparty_count": len(total_counterparty_ids),
+            "row_count": sum(row["row_count"] for row in serialised_rows),
+        },
+        "available_products": sorted(available_products),
+        "available_contract_months": sorted(available_contract_months),
+        "limitations": [
+            "Product is inferred from linked ManualTrade records when available; other exposure rows are grouped under 'Unspecified'.",
+            "Contract month is inferred in priority order from ManualTrade delivery dates, then exposure bucket_date, then exposure as_of_datetime.",
+            "Rows that span multiple delivery months are assigned to a single inferred contract month because the current exposure schema stores one exposure row per source bucket, not per delivery slice.",
+        ],
+    }
 
 
 def _colour_band(pct: float) -> str:

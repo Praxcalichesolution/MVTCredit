@@ -413,6 +413,7 @@ async def risk_scan(
 
 
 @router.get("/morning-brief")
+@router.post("/morning-brief")
 async def morning_brief(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),

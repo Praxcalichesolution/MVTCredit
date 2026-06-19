@@ -11,6 +11,10 @@ const COPILOT_CONTEXT = {
     text: "<strong>Portfolio pulse</strong> is ready. Review open breaches, utilisation pressure, and watchlist names before taking new credit risk.",
     actions: ["Morning brief", "Open breaches", "Top exposures"],
   },
+  "executive-dashboard": {
+    text: "<strong>Executive briefing</strong> is ready. Focus on portfolio concentrations, escalation themes, and the decisions that need senior attention.",
+    actions: ["What changed since yesterday?", "Which names need escalation?", "Summarise top concentrations"],
+  },
   counterparties: {
     text: "Use the copilot to compare counterparties, spot weak names, and prepare a concise review note.",
     actions: ["Top risks", "Watchlist concerns", "Review cadence"],
@@ -63,6 +67,12 @@ const COPILOT_CONTEXT = {
 
 const COPILOT_SUGGESTIONS = {
   dashboard: ["What is most urgent right now?", "Summarise today's risk", "Give me a morning brief"],
+  "executive-dashboard": [
+    "What changed since yesterday?",
+    "Which names need escalation?",
+    "Summarise top concentrations.",
+    "What approvals are waiting on senior review?",
+  ],
   counterparties: ["Who are my top risks?", "Any watchlist concerns?", "Which reviews are due?"],
   "counterparty-detail": ["Generate credit brief", "Should I increase their limit?", "What rating should I set?"],
   limits: ["Which limits are nearly full?", "What expires soon?", "Suggest a limit action plan"],
@@ -144,6 +154,7 @@ function normalizeCopilotScreen(screen) {
 function formatCopilotContextLabel(screen) {
   const labels = {
     dashboard: "Dashboard",
+    "executive-dashboard": "Executive Dashboard",
     counterparties: "Counterparties",
     "counterparty-detail": currentRecord?.legal_name || "Counterparty Detail",
     limits: "Limits",

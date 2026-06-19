@@ -16,7 +16,7 @@ from api.auth import get_current_user, get_current_admin, get_password_hash
 
 router = APIRouter()
 
-VALID_ROLES = {"credit_officer", "trader", "risk", "admin"}
+VALID_ROLES = {"credit_officer", "trader", "risk", "admin", "executive"}
 VALID_SENIORITY = {"analyst", "officer", "senior", "head"}
 
 

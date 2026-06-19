@@ -20,12 +20,13 @@ const resourceCache = new Map();
 const screenScriptPromises = new Map();
 const SCREEN_SCRIPT_MANIFEST = {
   dashboard: "/static/js/dashboard.js?v=20260613-dashboard-snapshot-cache",
+  "executive-dashboard": "/static/js/executive-dashboard.js?v=20260618-executive-device-polish",
   counterparties: "/static/js/counterparties.js?v=20260613-navigation-abort",
   "counterparty-detail": "/static/js/counterparties.js?v=20260613-navigation-abort",
   limits: "/static/js/limits.js?v=20260613-limit-actions",
   "credit-notes": "/static/js/credit-notes.js?v=20260616-credit-notes",
-  "pre-deal": "/static/js/pre-deal.js?v=20260613-predeal-counterparty-retry-cache",
-  "pre-deal-check": "/static/js/pre-deal.js?v=20260613-predeal-counterparty-retry-cache",
+  "pre-deal": "/static/js/pre-deal.js?v=20260617-predeal-history",
+  "pre-deal-check": "/static/js/pre-deal.js?v=20260617-predeal-history",
   "manual-trades": "/static/js/manual-trades.js?v=20260612-standalone-p1",
   exposures: "/static/js/exposures.js?v=20260612-org-umbrella",
   breaches: "/static/js/breaches.js",
@@ -34,6 +35,7 @@ const SCREEN_SCRIPT_MANIFEST = {
   config: "/static/js/config.js?v=20260612-theme-refresh",
   "market-data": "/static/js/market-data.js?v=20260612-standalone-p1",
   help: "/static/js/help.js?v=20260612-help-scroll-fix",
+  architecture: "/static/js/architecture.js?v=20260617-business-diagram",
   "agent-registry": "/static/js/ai-ops.js?v=20260611-ai-ops-split",
   "ai-ops": "/static/js/ai-ops.js?v=20260611-ai-ops-split",
   compliance: "/static/js/ai-ops.js?v=20260611-ai-ops-split",
@@ -67,6 +69,16 @@ const DEFAULT_UI_SETTINGS = {
 };
 let uiSettingsCache = { ...DEFAULT_UI_SETTINGS };
 let uiSettingsLoaded = false;
+const LOGIN_PROFILES = {
+  standard: {
+    email: "anna.smith@company.com",
+    password: "CreditOfficer2026!",
+  },
+  executive: {
+    email: "olivia.cro@company.com",
+    password: "Executive2026!",
+  },
+};
 
 function getResourceCache(key, maxAgeMs = 0) {
   const entry = resourceCache.get(key);
@@ -109,6 +121,18 @@ function configPayloadToMap(payload) {
     if (item?.key) map[item.key] = item.value;
   });
   return map;
+}
+
+function setLoginProfile(profileKey) {
+  const profile = LOGIN_PROFILES[profileKey] || LOGIN_PROFILES.standard;
+  const email = document.getElementById("login-email");
+  const password = document.getElementById("login-password");
+  if (email) email.value = profile.email;
+  if (password) password.value = profile.password;
+
+  document.querySelectorAll(".login-profile-card").forEach(node => {
+    node.classList.toggle("is-active", node.id === `login-profile-${profileKey}`);
+  });
 }
 
 function clampNumber(value, fallback, min, max) {
@@ -226,6 +250,56 @@ function setAssistantShellVisibility(isVisible) {
   }
   if (bottombar) bottombar.style.display = visible ? "flex" : "none";
   if (fab) fab.style.display = visible ? "flex" : "none";
+}
+
+function isExecutiveUser() {
+  return currentUser?.role === "executive";
+}
+
+function updateNavSectionVisibility() {
+  const navInner = document.querySelector("#nav .nav-inner");
+  if (!navInner) return;
+
+  const children = Array.from(navInner.children);
+  children.forEach((node, index) => {
+    if (!node.classList.contains("nav-section")) return;
+
+    let hasVisibleItem = false;
+    for (let i = index + 1; i < children.length; i += 1) {
+      const sibling = children[i];
+      if (sibling.classList.contains("nav-section")) break;
+      if (sibling.classList.contains("nav-item") && sibling.style.display !== "none") {
+        hasVisibleItem = true;
+        break;
+      }
+    }
+    node.style.display = hasVisibleItem ? "" : "none";
+  });
+}
+
+function configureNavigationForUser(user) {
+  const items = document.querySelectorAll(".nav-item");
+  const pendingKpi = document.getElementById("tb-pending")?.closest(".tb-kpi");
+  items.forEach(node => {
+    node.style.display = "";
+  });
+  if (pendingKpi) pendingKpi.style.display = "";
+
+  const adminNav = document.getElementById("nav-admin");
+  if (adminNav) adminNav.style.display = user?.role === "admin" ? "" : "none";
+
+  if (user?.role === "executive") {
+    const allowed = new Set(["executive-dashboard", "exposures", "breaches", "credit-notes", "help"]);
+    items.forEach(node => {
+      node.style.display = allowed.has(node.dataset.screen) ? "" : "none";
+    });
+    if (pendingKpi) pendingKpi.style.display = "none";
+  } else {
+    const executiveNav = document.querySelector('.nav-item[data-screen="executive-dashboard"]');
+    if (executiveNav) executiveNav.style.display = "none";
+  }
+
+  updateNavSectionVisibility();
 }
 
 function getNavigationSignal(requestId) {
@@ -346,17 +420,29 @@ async function handleLogin(e) {
 
     document.getElementById("user-avatar").textContent = initials;
     document.getElementById("user-name-display").textContent = user.full_name || user.email;
-    document.getElementById("user-role-display").textContent = user.role || "";
+    document.getElementById("user-role-display").textContent = user.title || titleCase(user.role || "");
 
-    if (user.role === "admin") {
-      const adminNav = document.getElementById("nav-admin");
-      if (adminNav) adminNav.style.display = "";
+    const landingScreen = user.role === "executive" ? "executive-dashboard" : "dashboard";
+
+    if (SCREEN_SCRIPT_MANIFEST[landingScreen]) {
+      await prefetchScreenScript(landingScreen);
     }
 
     document.getElementById("login-screen").style.display = "none";
     document.getElementById("app-shell").style.display = "block";
     setAssistantShellVisibility(true);
-    navigateTo("dashboard");
+    configureNavigationForUser(user);
+    await navigateTo(landingScreen);
+
+    if (landingScreen === "executive-dashboard") {
+      window.setTimeout(() => {
+        const content = document.getElementById("main-content");
+        const stillLoading = content?.textContent?.includes("Loading executive dashboard");
+        if (currentScreen === "executive-dashboard" && stillLoading) {
+          navigateTo("executive-dashboard", { retry: "post-login" });
+        }
+      }, 1500);
+    }
 
     await loadThemePreference({ forceUi: true });
     await refreshAIProviderBadge();
@@ -381,6 +467,7 @@ function handleLogout() {
   document.getElementById("app-shell").style.display = "none";
   document.getElementById("login-screen").style.display = "flex";
   setAssistantShellVisibility(false);
+  configureNavigationForUser(null);
 }
 
 function logout() {
@@ -398,6 +485,7 @@ function getAIContext() {
 
 function resolveHelpArticleForScreen(screen) {
   if (!screen) return "dashboard";
+  if (screen === "executive-dashboard") return "dashboard";
   if (screen.startsWith("counterparty-detail")) return "counterparty-detail";
   if (screen.startsWith("breach-detail")) return "breach-detail";
   return screen;
@@ -491,7 +579,7 @@ async function renderScreen(screen, loaderParams, requestId) {
   if (!isCurrentNavigation(screen, requestId)) return;
 
   if (screenLoaders[screen]) {
-    screenLoaders[screen](loaderParams);
+    await screenLoaders[screen](loaderParams);
     setTimeout(() => injectScreenHelpButton(screen), 0);
     return;
   }
@@ -530,6 +618,7 @@ function navigateTo(screen, params = {}) {
   const content = document.getElementById("main-content");
   const labels = {
     dashboard: "Dashboard",
+    "executive-dashboard": "Executive Dashboard",
     counterparties: "Counterparties",
     limits: "Credit Limits",
     "credit-notes": "Credit Notes",
@@ -540,6 +629,7 @@ function navigateTo(screen, params = {}) {
     breaches: "Breaches",
     ratings: "Credit Ratings",
     config: "Configuration",
+    architecture: "Architecture",
     "agent-registry": "Agent Registry",
     "ai-ops": "AI Execution",
     compliance: "Compliance & Audit",
@@ -555,7 +645,7 @@ function navigateTo(screen, params = {}) {
     </div>
   `;
 
-  renderScreen(screen, loaderParams, requestId).catch(error => {
+  return renderScreen(screen, loaderParams, requestId).catch(error => {
     if (!isCurrentNavigation(screen, requestId)) return;
     content.innerHTML = `
       <div class="page-header"><h1>${labels[screen] || screen}</h1></div>
@@ -807,8 +897,10 @@ function titleCase(value) {
 function toggleNav() {
   const nav = document.getElementById("nav");
   const main = document.getElementById("main");
+  const mainContent = document.getElementById("main-content");
   nav.classList.toggle("collapsed");
   main.classList.toggle("nav-collapsed");
+  if (mainContent) mainContent.classList.toggle("nav-collapsed");
 }
 
 function handleUserMenu() {
@@ -842,15 +934,20 @@ function closeModal(options = {}) {
 
   modalStack = [];
   content.innerHTML = "";
+  content.style.maxWidth = "600px";
+  content.style.width = "100%";
   overlay.style.display = "none";
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   setAssistantShellVisibility(false);
+  configureNavigationForUser(null);
   ensureThemeToggleButton();
   loadThemePreference();
   ensureScreenHelpEnhancer();
   prefetchScreenScript("dashboard");
+  prefetchScreenScript("executive-dashboard");
+  setLoginProfile("standard");
 
   const overlay = document.getElementById("modal-overlay");
   if (overlay) {
@@ -859,3 +956,5 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 });
+
+window.setLoginProfile = setLoginProfile;

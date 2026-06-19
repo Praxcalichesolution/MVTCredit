@@ -38,8 +38,8 @@ DEFAULT_AGENT_DEFINITIONS = [
             "Answer in a way that helps a credit professional act on the current screen."
         ),
         "output_instructions": "Keep answers under 250 words unless the user explicitly asks for depth.",
-        "allowed_screens": "dashboard,counterparties,counterparty-detail,limits,pre-deal,manual-trades,market-data,exposures,breaches,breach-detail,ratings,config,help",
-        "allowed_roles": "credit_officer,risk,admin,trader",
+        "allowed_screens": "dashboard,executive-dashboard,counterparties,counterparty-detail,limits,pre-deal,manual-trades,market-data,exposures,breaches,breach-detail,ratings,config,help,credit-notes",
+        "allowed_roles": "credit_officer,risk,admin,trader,executive",
         "temperature": 0.2,
         "max_tokens": 900,
         "sort_order": 10,
@@ -61,8 +61,8 @@ DEFAULT_AGENT_DEFINITIONS = [
             "Focus on material risk, what changed, and what needs action today."
         ),
         "output_instructions": "Format as Portfolio Snapshot, Key Risks, Watchlist, Recommended Actions.",
-        "allowed_screens": "dashboard,exposures,breaches",
-        "allowed_roles": "credit_officer,risk,admin",
+        "allowed_screens": "dashboard,executive-dashboard,exposures,breaches",
+        "allowed_roles": "credit_officer,risk,admin,executive",
         "temperature": 0.2,
         "max_tokens": 700,
         "sort_order": 20,
@@ -106,8 +106,8 @@ DEFAULT_AGENT_DEFINITIONS = [
             "User request:\n{question}"
         ),
         "output_instructions": "Format as What It Means, Severity, Recommended Action, Key Considerations.",
-        "allowed_screens": "breaches,breach-detail",
-        "allowed_roles": "credit_officer,risk,admin",
+        "allowed_screens": "breaches,breach-detail,executive-dashboard",
+        "allowed_roles": "credit_officer,risk,admin,executive",
         "temperature": 0.15,
         "max_tokens": 650,
         "sort_order": 40,
@@ -125,8 +125,8 @@ DEFAULT_AGENT_DEFINITIONS = [
         ),
         "task_prompt_template": "Use this task context to explain the exposure posture:\n{task_context}",
         "output_instructions": "Format as Portfolio Snapshot, Top Risks, Watch Items for Today.",
-        "allowed_screens": "dashboard,exposures",
-        "allowed_roles": "credit_officer,risk,admin",
+        "allowed_screens": "dashboard,executive-dashboard,exposures",
+        "allowed_roles": "credit_officer,risk,admin,executive",
         "temperature": 0.2,
         "max_tokens": 650,
         "sort_order": 50,
@@ -163,8 +163,8 @@ DEFAULT_AGENT_DEFINITIONS = [
         ),
         "task_prompt_template": "Run a risk scan on this context:\n{task_context}",
         "output_instructions": "Format as Overall Risk Level, Critical Issues, Watchlist Items, Recommended Actions.",
-        "allowed_screens": "dashboard,exposures,breaches",
-        "allowed_roles": "credit_officer,risk,admin",
+        "allowed_screens": "dashboard,executive-dashboard,exposures,breaches",
+        "allowed_roles": "credit_officer,risk,admin,executive",
         "temperature": 0.15,
         "max_tokens": 650,
         "sort_order": 70,
@@ -415,6 +415,15 @@ def compose_agent_prompts(
     )
     system_prompt = (agent.system_prompt or "").format_map(placeholders)
     task_prompt = (agent.task_prompt_template or "").format_map(placeholders)
+    if user.get("role") == "executive" or screen_context == "executive-dashboard":
+        system_prompt = (
+            f"{system_prompt}\n\n"
+            "Executive briefing mode:\n"
+            "- Write for a CRO or executive audience.\n"
+            "- Keep the answer short, narrative, and board-pack friendly.\n"
+            "- Focus on concentrations, changes, escalation themes, and required decisions.\n"
+            "- Avoid operational workflow steps unless the user explicitly asks for them.\n"
+        )
     if agent.output_instructions:
         task_prompt = f"{task_prompt}\n\nOutput instructions:\n{agent.output_instructions}"
     return AgentPromptBundle(

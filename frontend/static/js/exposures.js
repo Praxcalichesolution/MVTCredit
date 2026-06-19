@@ -11,7 +11,7 @@ let exposureChart = null;
 let countryChart = null;
 let concentrationChart = null;
 let shareChart = null;
-let exposureFilters = { search: "" };
+let exposureFilters = { search: "", productMonthSearch: "" };
 let organizationExposureState = {
   selectedNodeKey: "",
   expandedKeys: new Set(),
@@ -23,10 +23,14 @@ let exposureScreenState = {
   overviewLoaded: false,
   overviewLoading: false,
   overviewError: "",
+  productMonthLoaded: false,
+  productMonthLoading: false,
+  productMonthError: "",
   organizationsLoaded: false,
   organizationsLoading: false,
   organizationsError: "",
   overviewPromise: null,
+  productMonthPromise: null,
   organizationPromise: null,
   narrativeRequested: false,
   narrativeLoading: false,
@@ -119,6 +123,7 @@ async function loadExposures() {
     window._exposureScreenData = {
       overview,
       exposures,
+      productMonthExposure: [],
       organizations: [],
       topExposure,
       topThreeShare,
@@ -139,6 +144,7 @@ async function loadExposures() {
     renderExposureWorkspace();
     ensureExposureNarrative();
     loadExposureOverviewData();
+    loadExposureProductMonthData();
     loadOrganizationExposureData();
     ensurePlotlyGeo();
   } catch (error) {
@@ -156,6 +162,9 @@ function resetExposureWorkspaceState() {
   exposureScreenState.overviewLoaded = false;
   exposureScreenState.overviewLoading = false;
   exposureScreenState.overviewError = "";
+  exposureScreenState.productMonthLoaded = false;
+  exposureScreenState.productMonthLoading = false;
+  exposureScreenState.productMonthError = "";
   exposureScreenState.organizationsLoaded = false;
   exposureScreenState.organizationsLoading = false;
   exposureScreenState.organizationsError = "";
@@ -169,12 +178,14 @@ function resetExposureWorkspaceState() {
     selectedCountry: "",
   };
   exposureScreenState.overviewPromise = null;
+  exposureScreenState.productMonthPromise = null;
   exposureScreenState.organizationPromise = null;
   exposureScreenState.countryDetailCache = {};
   exposureScreenState.countryDetailPromises = {};
   exposureScreenState.selectedCountryCode = "";
   exposureScreenState.selectedCounterpartyNodeKey = "";
   exposureScreenState.selectedCounterpartyId = null;
+  exposureFilters.productMonthSearch = "";
 }
 
 function loadExposureViewMode() {
@@ -316,6 +327,178 @@ async function loadExposureOverviewData(force = false) {
   })();
 
   return exposureScreenState.overviewPromise;
+}
+
+async function loadExposureProductMonthData(force = false) {
+  const data = window._exposureScreenData;
+  if (!data) return exposureScreenState.productMonthPromise;
+  const hasExistingRows = Boolean((data.productMonthExposure || []).length);
+  if (force) {
+    exposureScreenState.productMonthPromise = null;
+    if (!hasExistingRows) {
+      exposureScreenState.productMonthLoaded = false;
+    }
+  }
+  if (!force && exposureScreenState.productMonthLoaded) return exposureScreenState.productMonthPromise;
+  if (!force && exposureScreenState.productMonthPromise) return exposureScreenState.productMonthPromise;
+
+  exposureScreenState.productMonthLoading = true;
+  exposureScreenState.productMonthError = "";
+  refreshVisibleExposureSurface();
+
+  exposureScreenState.productMonthPromise = (async () => {
+    try {
+      const response = await fetchExposureProductMonthData();
+      data.productMonthExposure = normalizeExposureProductMonthRows(response);
+      exposureScreenState.productMonthLoaded = true;
+      exposureScreenState.productMonthError = "";
+    } catch (error) {
+      if (!hasExistingRows) {
+        exposureScreenState.productMonthError = describeExposureProductMonthError(error);
+      }
+    } finally {
+      exposureScreenState.productMonthLoading = false;
+      refreshVisibleExposureSurface();
+    }
+  })();
+
+  return exposureScreenState.productMonthPromise;
+}
+
+async function fetchExposureProductMonthData() {
+  const candidatePaths = [
+    "/exposures/by-contract-month",
+    "/exposures/by-product-contract-month",
+    "/exposures/product-contract-month",
+    "/exposures/product-month",
+  ];
+  let lastError = null;
+
+  for (const path of candidatePaths) {
+    try {
+      return await api("GET", path);
+    } catch (error) {
+      lastError = error;
+      if (!isUnavailableEndpointError(error)) {
+        throw error;
+      }
+    }
+  }
+
+  throw lastError || new Error("Grouped product exposure is unavailable.");
+}
+
+function normalizeExposureProductMonthRows(response) {
+  const rows = Array.isArray(response)
+    ? response
+    : response?.items || response?.rows || response?.exposures || response?.groups || [];
+
+  return rows.map((row, index) => {
+    const product = firstDefined(row, [
+      "product",
+      "product_name",
+      "product_code",
+      "commodity",
+      "instrument_family",
+      "instrument_type",
+    ]) || "Unspecified";
+    const contractMonthRaw = firstDefined(row, [
+      "contract_month",
+      "contract_month_label",
+      "delivery_month",
+      "month",
+      "tenor_label",
+    ]);
+    const totalGrossExposure = firstNumber(row, [
+      "total_gross_exposure",
+      "gross_exposure",
+      "gross_value",
+      "gross_mtm",
+    ]);
+    const totalNetExposure = firstNumber(row, [
+      "total_net_exposure",
+      "net_exposure",
+      "net_value",
+      "net_mtm",
+    ]);
+    const grossMtm = firstNumber(row, ["gross_mtm", "gross_mark_to_market", "gross_mtm_value"]);
+    const netMtm = firstNumber(row, ["net_mtm", "net_mark_to_market", "net_mtm_value"]);
+    const tradeCount = firstNumber(row, ["trade_count", "position_count", "contract_count", "deal_count"]);
+
+    return {
+      raw: row,
+      rowKey: String(firstDefined(row, ["row_key", "id"]) || `${product}|${contractMonthRaw || "-"}|${index}`),
+      product: String(product),
+      contractMonth: formatContractMonthLabel(contractMonthRaw),
+      contractMonthSort: normalizeContractMonthSortValue(contractMonthRaw),
+      totalGrossExposure,
+      totalNetExposure,
+      grossMtm,
+      netMtm,
+      tradeCount,
+      currency: firstDefined(row, ["currency", "quote_currency"]) || "USD",
+    };
+  }).sort((a, b) => {
+    const monthCompare = String(a.contractMonthSort).localeCompare(String(b.contractMonthSort));
+    if (monthCompare !== 0) return monthCompare;
+    return Number(b.totalNetExposure || 0) - Number(a.totalNetExposure || 0);
+  });
+}
+
+function describeExposureProductMonthError(error) {
+  if (isUnavailableEndpointError(error)) {
+    return "Grouped product and contract-month exposure is not available in this environment yet.";
+  }
+  return error?.message || "Grouped product and contract-month exposure could not be loaded.";
+}
+
+function isUnavailableEndpointError(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return message.includes("not found")
+    || message.includes("404")
+    || message.includes("no route")
+    || message.includes("not implemented");
+}
+
+function firstDefined(row, keys = []) {
+  for (const key of keys) {
+    if (row?.[key] != null && row[key] !== "") {
+      return row[key];
+    }
+  }
+  return null;
+}
+
+function firstNumber(row, keys = []) {
+  for (const key of keys) {
+    const value = row?.[key];
+    if (value == null || value === "") continue;
+    const parsed = Number(value);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  return 0;
+}
+
+function normalizeContractMonthSortValue(value) {
+  if (!value) return "9999-99";
+  const text = String(value).trim();
+  const compact = text.replace(/\//g, "-");
+  const yyyymm = compact.match(/^(\d{4})[-]?(\d{2})$/);
+  if (yyyymm) return `${yyyymm[1]}-${yyyymm[2]}`;
+  const iso = compact.match(/^(\d{4})-(\d{2})-\d{2}/);
+  if (iso) return `${iso[1]}-${iso[2]}`;
+  return text.toUpperCase();
+}
+
+function formatContractMonthLabel(value) {
+  if (!value) return "-";
+  const sortValue = normalizeContractMonthSortValue(value);
+  const match = sortValue.match(/^(\d{4})-(\d{2})$/);
+  if (!match) return String(value);
+  const [, year, month] = match;
+  const date = new Date(`${year}-${month}-01T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return `${month}/${year}`;
+  return date.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 function renderExposureWorkspace() {
@@ -600,6 +783,27 @@ function buildOverviewTabHtml(data) {
       </div>
       <div class="card-body no-pad">
         ${buildExposureTableHtml(watchRows, { emptyMessage: "No exposure rows available." })}
+      </div>
+    </section>
+
+    <section class="card exposure-product-month-card">
+      <div class="card-header exposure-table-header">
+        <div>
+          <h3>Exposure by Product & Contract Month</h3>
+          <div class="dashboard-widget-subtitle">Grouped buckets for ATA follow-up review. Search by product, month, or currency.</div>
+        </div>
+        <div class="exposure-table-tools exposure-table-tools-wrap">
+          <input
+            id="exposure-product-month-search"
+            class="form-control exposure-search"
+            placeholder="Search product or month"
+            value="${escapeHtml(exposureFilters.productMonthSearch || "")}"
+            oninput="exposureFilters.productMonthSearch=this.value;renderExposureProductMonthTable()">
+          <button class="btn btn-sm btn-secondary" onclick="loadExposureProductMonthData(true)">Refresh</button>
+        </div>
+      </div>
+      <div class="card-body no-pad">
+        <div id="exposure-product-month-body">${buildExposureProductMonthTableHtml(data)}</div>
       </div>
     </section>`;
 }
@@ -1775,6 +1979,103 @@ function exposureChartOptions(extra = {}) {
     maintainAspectRatio: false,
     ...extra,
   };
+}
+
+function buildExposureProductMonthTableHtml(data) {
+  const rows = data?.productMonthExposure || [];
+  const query = (exposureFilters.productMonthSearch || "").trim().toLowerCase();
+  const filteredRows = rows.filter(row => {
+    if (!query) return true;
+    return [
+      row.product,
+      row.contractMonth,
+      row.currency,
+    ].some(value => String(value || "").toLowerCase().includes(query));
+  });
+
+  if (exposureScreenState.productMonthLoading && !rows.length) {
+    return `
+      <div class="dashboard-loading exposure-inline-loading">
+        <div class="spinner"></div>
+        <div>
+          <h3>Loading grouped exposure</h3>
+          <p>Aggregating product and contract-month buckets.</p>
+        </div>
+      </div>`;
+  }
+
+  if (exposureScreenState.productMonthError && !rows.length) {
+    return `
+      <div class="empty-state exposure-inline-empty">
+        <h4>Grouped exposure unavailable</h4>
+        <p>${escapeHtml(exposureScreenState.productMonthError)}</p>
+        <button class="btn btn-sm btn-secondary" onclick="loadExposureProductMonthData(true)">Retry grouped exposure</button>
+      </div>`;
+  }
+
+  if (!rows.length) {
+    return `
+      <div class="empty-state exposure-inline-empty">
+        <h4>No grouped exposure rows</h4>
+        <p>The product and contract-month surface will appear here once the new aggregation endpoint returns data.</p>
+      </div>`;
+  }
+
+  if (!filteredRows.length) {
+    return `
+      <div class="empty-state exposure-inline-empty">
+        <h4>No matching buckets</h4>
+        <p>Try a broader product or contract-month search.</p>
+      </div>`;
+  }
+
+  const totalNetExposure = filteredRows.reduce((sum, row) => sum + Number(row.totalNetExposure || 0), 0);
+
+  return `
+    <div class="exposure-inline-note">
+      <span>${filteredRows.length} grouped bucket${filteredRows.length === 1 ? "" : "s"} shown</span>
+      <strong>${moneyShort(totalNetExposure)} total net</strong>
+    </div>
+    <table class="data-table exposure-data-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Contract Month</th>
+          <th>Trades</th>
+          <th>Gross MTM</th>
+          <th>Net MTM</th>
+          <th>Total Gross</th>
+          <th>Total Net</th>
+          <th>Share of View</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${filteredRows.map(row => {
+          const share = totalNetExposure ? (Number(row.totalNetExposure || 0) / totalNetExposure) * 100 : 0;
+          return `
+            <tr>
+              <td>
+                <strong>${escapeHtml(row.product || "-")}</strong>
+                <br><small class="text-muted">${escapeHtml(row.currency || "USD")}</small>
+              </td>
+              <td>${escapeHtml(row.contractMonth || "-")}</td>
+              <td>${Number(row.tradeCount || 0).toLocaleString()}</td>
+              <td>${fmtCurrency(row.grossMtm || 0, row.currency || "USD")}</td>
+              <td>${fmtCurrency(row.netMtm || 0, row.currency || "USD")}</td>
+              <td>${fmtCurrency(row.totalGrossExposure || 0, row.currency || "USD")}</td>
+              <td><strong>${fmtCurrency(row.totalNetExposure || 0, row.currency || "USD")}</strong></td>
+              <td><span class="dashboard-score ${exposureShareTone(share)}">${share.toFixed(1)}%</span></td>
+            </tr>`;
+        }).join("")}
+      </tbody>
+    </table>`;
+}
+
+function renderExposureProductMonthTable() {
+  const host = document.getElementById("exposure-product-month-body");
+  const data = window._exposureScreenData;
+  if (!host || !data) return;
+  host.innerHTML = buildExposureProductMonthTableHtml(data);
 }
 
 function buildExposureTableHtml(rows, options = {}) {

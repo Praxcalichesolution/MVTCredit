@@ -172,4 +172,27 @@ def build_context(screen: str, record_context: Dict[str, Any], db: Session, user
         except Exception as exc:
             log.debug("context_builder exposure summary error: %s", exc)
 
+    if "executive-dashboard" in screen_lower:
+        try:
+            from database.models import CreditNote
+
+            submitted = db.query(CreditNote).filter(CreditNote.status == "Submitted").count()
+            in_review = db.query(CreditNote).filter(CreditNote.status == "InReview").count()
+            senior_queue = (
+                db.query(CreditNote)
+                .filter(
+                    CreditNote.status.in_(("Submitted", "InReview")),
+                    CreditNote.required_min_seniority.in_(("senior", "head")),
+                )
+                .count()
+            )
+            ctx_parts.append(
+                f"\nGOVERNANCE QUEUE: Submitted={submitted}, InReview={in_review}, Senior-or-head approvals={senior_queue}"
+            )
+            ctx_parts.append(
+                "EXECUTIVE VIEW: Emphasize material movements, concentrations, escalation themes, and decision points."
+            )
+        except Exception as exc:
+            log.debug("context_builder executive dashboard error: %s", exc)
+
     return "\n".join(ctx_parts)

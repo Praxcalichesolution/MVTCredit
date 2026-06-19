@@ -20,10 +20,12 @@ _KPI_CACHE = {"expires_at": None, "payload": None}
 _WORKSPACE_CACHE = {"expires_at": None, "payload": None}
 _HEATMAP_CACHE = {"expires_at": None, "payload": None}
 _COUNTERPARTY_CACHE = {"expires_at": None, "payload": None}
+_EXECUTIVE_WORKSPACE_CACHE = {"expires_at": None, "payload": None}
 
 DASHBOARD_WORKSPACE_CACHE_KEY = "cache.dashboard.workspace.v1"
 DASHBOARD_HEATMAP_CACHE_KEY = "cache.dashboard.heatmap.v1"
 DASHBOARD_COUNTERPARTIES_CACHE_KEY = "cache.dashboard.counterparties.v1"
+EXECUTIVE_WORKSPACE_CACHE_KEY = "cache.dashboard.executive_workspace.v1"
 DASHBOARD_SNAPSHOT_TTL_SECONDS = int(os.getenv("DASHBOARD_SNAPSHOT_TTL_SECONDS", "900"))
 
 
@@ -738,6 +740,115 @@ def _build_reservation_expiries_dataset(db: Session, limit: int = 10, days: int 
     return {"days": days, "count": len(rows), "items": rows[:limit]}
 
 
+def _build_pending_approvals_dataset(db: Session, limit: int = 10) -> dict:
+    from database.models import Counterparty, CreditNote, CreditNoteApproval
+
+    notes = (
+        db.query(CreditNote)
+        .options(
+            joinedload(CreditNote.counterparty),
+            joinedload(CreditNote.submitted_by),
+            joinedload(CreditNote.approvals).joinedload(CreditNoteApproval.approver),
+        )
+        .filter(CreditNote.status.in_(("Submitted", "InReview")))
+        .order_by(CreditNote.submitted_at.asc(), CreditNote.id.desc())
+        .all()
+    )
+
+    now = _utcnow()
+    items = []
+    escalation_required = 0
+    seniority_required = {"senior", "head"}
+    for note in notes:
+        approvals = note.approvals or []
+        approved_count = len([row for row in approvals if row.decision == "Approved"])
+        needs_escalation = bool(note.escalation_target_role) or str(note.required_min_seniority or "").lower() in seniority_required
+        if needs_escalation:
+            escalation_required += 1
+
+        items.append(
+            {
+                "id": note.id,
+                "title": note.title,
+                "counterparty_id": note.counterparty_id,
+                "counterparty_name": note.counterparty.legal_name if getattr(note, "counterparty", None) else None,
+                "note_type": note.note_type,
+                "recommendation": note.recommendation,
+                "status": note.status,
+                "required_approvals": int(note.required_approvals or 1),
+                "approved_count": approved_count,
+                "approval_progress": f"{approved_count}/{int(note.required_approvals or 1)}",
+                "required_min_seniority": note.required_min_seniority,
+                "four_eyes_required": bool(note.four_eyes_required),
+                "escalation_target_role": note.escalation_target_role,
+                "requested_limit_amount": round(_safe_float(note.requested_limit_amount), 2) if note.requested_limit_amount is not None else None,
+                "currency": note.currency or "USD",
+                "submitted_by_name": note.submitted_by.full_name if getattr(note, "submitted_by", None) else None,
+                "submitted_at": _iso(note.submitted_at),
+                "age_days": (now.date() - note.submitted_at.date()).days if note.submitted_at else None,
+                "needs_escalation": needs_escalation,
+            }
+        )
+
+    items.sort(
+        key=lambda row: (
+            0 if row["needs_escalation"] else 1,
+            -(row["age_days"] or 0),
+            row["counterparty_name"] or "",
+        )
+    )
+
+    return {
+        "count": len(items),
+        "submitted_count": len([row for row in items if row["status"] == "Submitted"]),
+        "in_review_count": len([row for row in items if row["status"] == "InReview"]),
+        "escalation_required_count": escalation_required,
+        "items": items[:limit],
+    }
+
+
+def _build_executive_workspace_payload(db: Session) -> dict:
+    from calculators.exposure import calc_total_exposure_summary
+    from database.models import Counterparty
+
+    exposure_summary = calc_total_exposure_summary(db)
+    counterparties = {cp.id: cp for cp in db.query(Counterparty).all()}
+
+    return {
+        "generated_at": _iso(_utcnow()),
+        "kpis": _build_kpis(db),
+        "datasets": {
+            "reviews_due": _build_reviews_due_dataset(db, limit=5),
+            "expiring_limits": _build_expiring_limits_dataset(db, limit=5, days=45),
+            "country_exposure": _build_country_exposure_dataset(
+                db,
+                limit=5,
+                summary=exposure_summary,
+                counterparties=counterparties,
+            ),
+            "top_exposures": _build_top_exposures_dataset(
+                db,
+                limit=5,
+                summary=exposure_summary,
+                counterparties=counterparties,
+            ),
+            "ratings_alerts": _build_ratings_alerts_dataset(db, limit=5),
+            "pending_approvals": _build_pending_approvals_dataset(db, limit=6),
+        },
+    }
+
+
+def _cache_executive_workspace_payload(db: Session, payload: dict) -> dict:
+    _store_persistent_json_cache(
+        db,
+        EXECUTIVE_WORKSPACE_CACHE_KEY,
+        payload,
+        "Pre-aggregated executive dashboard workspace snapshot",
+    )
+    db.commit()
+    return _set_cached_payload(_EXECUTIVE_WORKSPACE_CACHE, payload, 120)
+
+
 def _build_workspace_payload(db: Session) -> dict:
     from calculators.exposure import calc_total_exposure_summary
     from database.models import Counterparty
@@ -770,6 +881,7 @@ def _build_workspace_payload(db: Session) -> dict:
             "reservation_expiries": _build_reservation_expiries_dataset(db),
             "breach_timeline": _build_breach_timeline_data(db),
             "utilisation_hotspots": _build_top_utilisation_data(db),
+            "pending_approvals": _build_pending_approvals_dataset(db),
         },
         "widget_catalog": [
             {"widget_id": "kpi_strip", "dataset_key": "kpis", "title": "Portfolio KPIs"},
@@ -783,6 +895,7 @@ def _build_workspace_payload(db: Session) -> dict:
             {"widget_id": "breach_timeline", "dataset_key": "breach_timeline", "title": "Breach Timeline"},
             {"widget_id": "utilisation_hotspots", "dataset_key": "utilisation_hotspots", "title": "Utilisation Hotspots"},
             {"widget_id": "open_breach_feed", "dataset_key": "breach_mix.open_items", "title": "Open Breach Feed"},
+            {"widget_id": "pending_approvals", "dataset_key": "pending_approvals", "title": "Pending Approvals"},
         ],
     }
 
@@ -960,6 +1073,49 @@ async def get_dashboard_workspace(
         return refresh_dashboard_snapshots(db)["workspace"]
     except Exception as exc:
         logger.error("get_dashboard_workspace error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@router.get("/executive-workspace")
+async def get_executive_dashboard_workspace(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Executive-friendly dashboard payload with lighter oversight datasets."""
+    try:
+        cached_payload = _get_cached_payload(_EXECUTIVE_WORKSPACE_CACHE)
+        if cached_payload is not None:
+            return cached_payload
+        persistent_executive = _load_persistent_json_cache(
+            db,
+            EXECUTIVE_WORKSPACE_CACHE_KEY,
+            DASHBOARD_SNAPSHOT_TTL_SECONDS,
+        )
+        if persistent_executive is not None:
+            return _set_cached_payload(_EXECUTIVE_WORKSPACE_CACHE, persistent_executive, 120)
+
+        cached_payload = _load_persistent_json_cache(
+            db,
+            DASHBOARD_WORKSPACE_CACHE_KEY,
+            DASHBOARD_SNAPSHOT_TTL_SECONDS,
+        )
+        if cached_payload:
+            payload = {
+                "generated_at": cached_payload.get("generated_at"),
+                "kpis": cached_payload.get("kpis") or {},
+                "datasets": {
+                    "reviews_due": (cached_payload.get("datasets") or {}).get("reviews_due") or {},
+                    "expiring_limits": (cached_payload.get("datasets") or {}).get("expiring_limits") or {},
+                    "country_exposure": (cached_payload.get("datasets") or {}).get("country_exposure") or {},
+                    "top_exposures": (cached_payload.get("datasets") or {}).get("top_exposures") or {},
+                    "ratings_alerts": (cached_payload.get("datasets") or {}).get("ratings_alerts") or {},
+                    "pending_approvals": _build_pending_approvals_dataset(db, limit=6),
+                },
+            }
+            return _cache_executive_workspace_payload(db, payload)
+        return _cache_executive_workspace_payload(db, _build_executive_workspace_payload(db))
+    except Exception as exc:
+        logger.error("get_executive_dashboard_workspace error: %s", exc)
         raise HTTPException(status_code=500, detail=str(exc))
 
 

@@ -6,8 +6,13 @@
 screenLoaders['breaches']      = loadBreaches;
 screenLoaders['breach-detail'] = (params) => loadBreachDetail(params.id);
 
+function breachesReadOnly() {
+  return currentUser?.role === 'executive';
+}
+
 async function loadBreaches(params = {}) {
   const content = document.getElementById('main-content');
+  const readOnly = breachesReadOnly();
   content.innerHTML = `
     <div class="page-header">
       <h1>🚨 Breach Inbox</h1>
@@ -128,6 +133,7 @@ async function loadBreachDetail(id) {
   try {
     const ex = await api('GET', '/exceeds/' + id);
     currentRecord = ex;
+    const readOnly = breachesReadOnly();
     if (typeof updateCopilotContext === 'function') {
       updateCopilotContext(currentScreen);
     }
@@ -138,8 +144,8 @@ async function loadBreachDetail(id) {
           <h1>Breach #${ex.id} — ${ex.excess_type}</h1>
         </div>
         <div class="page-actions">
-          ${ex.status === 'Open' ? `<button class="btn btn-secondary" onclick="breachAction(${ex.id},'acknowledge')">Acknowledge</button>` : ''}
-          ${ex.status !== 'Approved' && ex.status !== 'Rejected' ? `
+          ${!readOnly && ex.status === 'Open' ? `<button class="btn btn-secondary" onclick="breachAction(${ex.id},'acknowledge')">Acknowledge</button>` : ''}
+          ${!readOnly && ex.status !== 'Approved' && ex.status !== 'Rejected' ? `
             <button class="btn btn-primary" onclick="breachAction(${ex.id},'approve')">Approve</button>
             <button class="btn btn-danger" onclick="breachAction(${ex.id},'reject')">Reject</button>
             <button class="btn btn-secondary" onclick="breachAction(${ex.id},'escalate')">Escalate</button>` : ''}
@@ -186,6 +192,10 @@ async function getBreachDetailAI(id) {
 }
 
 async function breachAction(id, action) {
+  if (breachesReadOnly()) {
+    showToast('Executive breach access is read-only.', 'info');
+    return;
+  }
   const notes = action !== 'acknowledge' ? prompt(`${action} notes (optional):`) : '';
   if (notes === null) return;  // user cancelled
   try {

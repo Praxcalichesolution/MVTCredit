@@ -77,6 +77,15 @@ def seed_users(db):
             "role": "admin",
             "seniority_level": None,
         },
+        {
+            "email": "olivia.cro@company.com",
+            "password": "Executive2026!",
+            "full_name": "Olivia Carter",
+            "role": "executive",
+            "seniority_level": "head",
+            "desk": "Enterprise Risk",
+            "title": "Chief Risk Officer",
+        },
     ]
 
     users = []
@@ -87,12 +96,43 @@ def seed_users(db):
             full_name=u["full_name"],
             role=u["role"],
             seniority_level=u["seniority_level"],
+            desk=u.get("desk"),
+            title=u.get("title"),
             is_active=1,
         ))
 
     db.add_all(users)
     db.commit()
     logger.info("Seeded %d users.", len(users))
+
+
+def ensure_executive_user(db):
+    from database.models import User
+
+    existing = db.query(User).filter_by(email="olivia.cro@company.com").first()
+    if existing:
+        return
+
+    try:
+        from passlib.context import CryptContext
+        pwd_ctx = CryptContext(schemes=["bcrypt"], deprecated="auto")
+        hashed_password = pwd_ctx.hash("Executive2026!")
+    except ImportError:
+        import hashlib
+        hashed_password = hashlib.sha256("Executive2026!".encode()).hexdigest()
+
+    db.add(User(
+        email="olivia.cro@company.com",
+        hashed_password=hashed_password,
+        full_name="Olivia Carter",
+        role="executive",
+        seniority_level="head",
+        desk="Enterprise Risk",
+        title="Chief Risk Officer",
+        is_active=1,
+    ))
+    db.commit()
+    logger.info("Seeded missing executive user.")
 
 
 # ---------------------------------------------------------------------------
@@ -602,6 +642,7 @@ def run_seed(db):
     Callable from the API startup or CLI.
     """
     seed_users(db)
+    ensure_executive_user(db)
     seed_groups(db)
     seed_counterparties(db)
     seed_ratings(db)

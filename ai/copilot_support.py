@@ -20,6 +20,7 @@ class CopilotSupportPlan:
 
 SCREEN_ALIASES = {
     "dashboard": ["dashboard", "home", "start page"],
+    "executive-dashboard": ["executive dashboard", "cro dashboard", "executive view", "chief risk officer dashboard"],
     "counterparties": ["counterparties", "counterparty", "counterparty master"],
     "limits": ["limits", "credit limits", "limit screen"],
     "pre-deal": ["pre-deal", "predeal", "pre deal"],

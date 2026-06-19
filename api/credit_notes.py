@@ -17,6 +17,7 @@ from database.models import CreditNoteApproval
 
 router = APIRouter()
 
+READ_ROLES = {"credit_officer", "risk", "admin", "executive"}
 MANAGE_ROLES = {"credit_officer", "risk", "admin"}
 APPROVER_ROLES = {"credit_officer", "risk", "admin"}
 SENIORITY_RANK = {
@@ -25,6 +26,11 @@ SENIORITY_RANK = {
     "senior": 3,
     "head": 4,
 }
+
+
+def _require_read_role(current_user: dict) -> None:
+    if current_user.get("role") not in READ_ROLES:
+        raise HTTPException(status_code=403, detail="Credit notes require an approved read role")
 
 
 def _require_manage_role(current_user: dict) -> None:
@@ -241,7 +247,7 @@ async def credit_note_summary(
 ):
     from database.models import CreditNote
 
-    _require_manage_role(current_user)
+    _require_read_role(current_user)
     rows = db.query(CreditNote.status).all()
     counts: dict[str, int] = {}
     for (status_value,) in rows:
@@ -271,7 +277,7 @@ async def list_credit_notes(
 ):
     from database.models import Counterparty, CreditNote
 
-    _require_manage_role(current_user)
+    _require_read_role(current_user)
     q = (
         db.query(CreditNote)
         .options(
@@ -308,7 +314,7 @@ async def get_credit_note(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ):
-    _require_manage_role(current_user)
+    _require_read_role(current_user)
     note = _get_credit_note_or_404(note_id, db)
     return _serialize_credit_note(note, include_full=True)
 

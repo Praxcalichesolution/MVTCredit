@@ -21,6 +21,10 @@ let creditNotesFilters = {
   counterparty_id: "",
 };
 
+function creditNotesReadOnly() {
+  return currentUser?.role === "executive";
+}
+
 function creditNoteEscapeHtml(value) {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
@@ -51,6 +55,9 @@ function creditNoteActionButtons(note, options = {}) {
   const buttons = [
     `<button class="btn btn-secondary ${compact ? "btn-sm" : ""}" onclick="openCreditNoteDetailModal(${id})">View</button>`,
   ];
+  if (creditNotesReadOnly()) {
+    return `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">${buttons.join("")}</div>`;
+  }
   if (note?.status === "Draft") {
     buttons.push(`<button class="btn btn-primary ${compact ? "btn-sm" : ""}" onclick="showCreditNoteModal(${id})">Edit</button>`);
     buttons.push(`<button class="btn btn-secondary ${compact ? "btn-sm" : ""}" onclick="submitCreditNote(${id})">Submit</button>`);
@@ -145,15 +152,18 @@ async function loadCreditNotes(params = {}) {
   const content = document.getElementById("main-content");
   if (!content) return;
 
+  const readOnly = creditNotesReadOnly();
   content.innerHTML = `
     <section class="credit-notes-screen">
       <div class="page-header">
         <div>
           <div class="dashboard-eyebrow">Decisioning and approvals</div>
           <h1 class="page-title">Credit Notes</h1>
-          <p class="page-subtitle">Draft formal recommendations, submit them into approval, and keep the underwriting rationale tied to the counterparty, limit, or breach that triggered the request.</p>
+          <p class="page-subtitle">${readOnly
+            ? "Review the approval queue, escalation posture, and supporting underwriting narrative in a read-only executive view."
+            : "Draft formal recommendations, submit them into approval, and keep the underwriting rationale tied to the counterparty, limit, or breach that triggered the request."}</p>
         </div>
-        <div class="page-header-actions">
+        <div class="page-header-actions" ${readOnly ? 'style="display:none"' : ""}>
           <button class="btn btn-primary" onclick="showCreditNoteModal()">New Credit Note</button>
         </div>
       </div>
@@ -293,6 +303,10 @@ async function loadCreditNoteReferenceOptions(counterpartyId, options = {}) {
 }
 
 async function showCreditNoteModal(noteIdOrOptions = null) {
+  if (creditNotesReadOnly()) {
+    showToast("Executive credit note access is read-only.", "info");
+    return;
+  }
   let existing = null;
   let forcedCounterpartyId = null;
 
@@ -641,7 +655,7 @@ function renderCounterpartyCreditNotesTab(counterpartyId, rows = []) {
         <div class="dashboard-eyebrow">Approval package register</div>
         <h3 style="margin:0">Credit notes</h3>
       </div>
-      <button class="btn btn-primary" onclick="showCreditNoteModal({ counterparty_id: ${Number(counterpartyId)} })">New Credit Note</button>
+      ${creditNotesReadOnly() ? "" : `<button class="btn btn-primary" onclick="showCreditNoteModal({ counterparty_id: ${Number(counterpartyId)} })">New Credit Note</button>`}
     </div>
     ${rows.length ? `
       <table class="data-table counterparty-table">

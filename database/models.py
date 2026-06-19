@@ -19,7 +19,7 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=False)
     hashed_password = Column(Text, nullable=False)
     full_name = Column(Text, nullable=False)
-    role = Column(String(80), nullable=False)     # credit_officer, trader, risk, admin
+    role = Column(String(80), nullable=False)     # credit_officer, trader, risk, admin, executive
     seniority_level = Column(String(80))          # analyst, officer, senior, head
     desk = Column(String(200), nullable=True)     # trading desk or team
     title = Column(String(200), nullable=True)    # job title
@@ -61,6 +61,7 @@ class User(Base):
         uselist=False,
     )
     ai_agent_logs = relationship("AIAgentExecutionLog", back_populates="user")
+    pre_deal_checks = relationship("PreDealCheck", back_populates="requested_by")
 
     def __repr__(self):
         return f"<User id={self.id} email={self.email} role={self.role}>"
@@ -126,6 +127,7 @@ class Counterparty(Base):
     group = relationship("CounterpartyGroup", back_populates="counterparties")
     relationship_owner = relationship("User", back_populates="counterparties_owned")
     documents = relationship("CounterpartyDocument", back_populates="counterparty")
+    pre_deal_checks = relationship("PreDealCheck", back_populates="counterparty")
 
     def __repr__(self):
         return f"<Counterparty id={self.id} legal_name={self.legal_name} status={self.status}>"
@@ -493,6 +495,45 @@ class ChatHistory(Base):
 
     def __repr__(self):
         return f"<ChatHistory id={self.id} user_id={self.user_id} role={self.role}>"
+
+
+class PreDealCheck(Base):
+    __tablename__ = "pre_deal_checks"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    counterparty_id = Column(Integer, ForeignKey("counterparties.id"), nullable=False)
+    requested_by_user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    result = Column(String(20), nullable=False, default="PASS")
+    counterparty_name = Column(Text, nullable=True)
+    product = Column(String(200), nullable=True)
+    trade_type = Column(String(80), nullable=True)
+    direction = Column(String(20), nullable=True)
+    notional = Column(Float, nullable=True)
+    currency = Column(String(20), nullable=True, default="USD")
+    maturity_date = Column(String(40), nullable=True)
+    portfolio = Column(String(200), nullable=True)
+    internal_entity = Column(String(200), nullable=True)
+    upfront_collateral = Column(Float, nullable=True)
+    overall_headroom = Column(Float, nullable=True)
+    trade_params_json = Column(Text, nullable=False)
+    result_json = Column(Text, nullable=False)
+    advisor_text = Column(Text, nullable=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    counterparty = relationship("Counterparty", back_populates="pre_deal_checks")
+    requested_by = relationship("User", back_populates="pre_deal_checks")
+
+    __table_args__ = (
+        Index("idx_pre_deal_checks_user_created", "requested_by_user_id", "created_at"),
+        Index("idx_pre_deal_checks_cp_created", "counterparty_id", "created_at"),
+    )
+
+    def __repr__(self):
+        return (
+            f"<PreDealCheck id={self.id} counterparty_id={self.counterparty_id} "
+            f"result={self.result}>"
+        )
 
 
 class AppConfig(Base):

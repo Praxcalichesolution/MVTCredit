@@ -109,6 +109,37 @@ async def get_all_exposures(
     return {"exposures": summary, "count": len(summary)}
 
 
+@router.get("/by-contract-month")
+async def get_exposure_by_contract_month_view(
+    counterparty_id: Optional[int] = Query(default=None),
+    product: Optional[str] = Query(default=None),
+    internal_entity: Optional[str] = Query(default=None),
+    month_from: Optional[str] = Query(default=None, description="YYYY-MM or ISO date"),
+    month_to: Optional[str] = Query(default=None, description="YYYY-MM or ISO date"),
+    include_details: bool = Query(default=True),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """Exposure aggregation grouped by inferred product and contract month."""
+    from calculators.exposure import get_exposure_by_contract_month
+
+    try:
+        return get_exposure_by_contract_month(
+            db,
+            counterparty_id=counterparty_id,
+            product=product,
+            internal_entity=internal_entity,
+            month_from=month_from,
+            month_to=month_to,
+            include_details=include_details,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error("get_exposure_by_contract_month error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
 @router.get("/real-time-overview")
 async def real_time_overview(
     db: Session = Depends(get_db),
