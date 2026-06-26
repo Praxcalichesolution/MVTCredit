@@ -35,6 +35,10 @@ const COPILOT_CONTEXT = {
     text: "Exposure context is loaded. Ask for concentration, directional stress, or portfolio narrative.",
     actions: ["Exposure summary", "Country concentration", "Biggest risk today"],
   },
+  "atlas-credit": {
+    text: "Geographic credit context is loaded. Ask about region concentration, point utilization, or obligations driving exposure.",
+    actions: ["Why is this region concentrated?", "Which obligations drive this?", "Draft credit control note"],
+  },
   breaches: {
     text: "Open breaches are ready for triage. Ask which ones to escalate and which can be resolved quickly.",
     actions: ["Triage open breaches", "Escalate priorities", "Approval guidance"],
@@ -78,6 +82,11 @@ const COPILOT_SUGGESTIONS = {
   limits: ["Which limits are nearly full?", "What expires soon?", "Suggest a limit action plan"],
   "pre-deal": ["Why did this fail?", "What alternatives do I have?", "What is my headroom?"],
   exposures: ["Summarise exposure picture", "Where is concentration highest?", "What changed today?"],
+  "atlas-credit": [
+    "Summarise geographic credit risk",
+    "Which delivery points need investigation?",
+    "Draft a credit committee brief for this Atlas view",
+  ],
   breaches: ["Triage all open breaches", "Which ones need escalation?", "Draft a breach note"],
   "breach-detail": ["Explain this breach", "Should I approve this?", "Draft escalation message"],
   ratings: ["Where do I add a rating?", "What moved negative?", "How do ratings affect delegation?"],
@@ -160,6 +169,7 @@ function formatCopilotContextLabel(screen) {
     limits: "Limits",
     "pre-deal": "Pre-Deal Check",
     exposures: "Exposures",
+    "atlas-credit": currentRecord?.name || "Atlas Credit",
     breaches: "Breaches",
     "breach-detail": currentRecord?.trade_ref ? `Breach ${currentRecord.trade_ref}` : "Breach Detail",
     ratings: "Ratings",

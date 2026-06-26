@@ -696,6 +696,95 @@ def _build_ratings_alerts_dataset(db: Session, limit: int = 10, stale_after_days
     return {"stale_after_days": stale_after_days, "count": len(alerts), "items": alerts[:limit]}
 
 
+def _rating_exposure_band(rating_value: str | None) -> str:
+    rating = str(rating_value or "").upper().strip()
+    if not rating:
+        return "Unrated"
+
+    if rating.startswith(("AAA", "AA", "A1", "A2", "A3")) or rating.startswith("A"):
+        return "A range and above"
+    if rating.startswith(("BBB", "BAA")):
+        return "BBB range"
+    if rating.startswith(("BB", "BA")):
+        return "BB range"
+    if rating.startswith(("B",)):
+        return "B range"
+    if rating.startswith(("CCC", "CC", "C", "D", "CAA", "CA")):
+        return "CCC and below"
+    return rating_value or "Unrated"
+
+
+def _build_rating_exposure_dataset(
+    db: Session,
+    summary: list[dict] | None = None,
+) -> dict:
+    from calculators.exposure import calc_total_exposure_summary
+    from database.models import CreditRating
+
+    summary = summary if summary is not None else calc_total_exposure_summary(db)
+    current_ratings = (
+        db.query(CreditRating)
+        .filter(CreditRating.is_current == True)
+        .order_by(CreditRating.counterparty_id.asc(), CreditRating.rating_date.desc(), CreditRating.id.desc())
+        .all()
+    )
+
+    selected_by_counterparty = {}
+    for rating in current_ratings:
+        current = selected_by_counterparty.get(rating.counterparty_id)
+        is_internal = str(rating.rating_type or "").lower() == "internal"
+        current_is_internal = str(getattr(current, "rating_type", "") or "").lower() == "internal"
+        if current is None or (is_internal and not current_is_internal):
+            selected_by_counterparty[rating.counterparty_id] = rating
+
+    buckets: dict[str, dict] = {}
+    total_net_exposure = 0.0
+    rated_net_exposure = 0.0
+    for row in summary:
+        net_exposure = _safe_float(row.get("total_net_exposure"))
+        total_net_exposure += net_exposure
+        rating = selected_by_counterparty.get(row.get("counterparty_id"))
+        band = _rating_exposure_band(rating.rating if rating else None)
+        bucket = buckets.setdefault(
+            band,
+            {
+                "rating_band": band,
+                "total_net_exposure": 0.0,
+                "counterparty_count": 0,
+                "ratings": {},
+            },
+        )
+        bucket["total_net_exposure"] += net_exposure
+        bucket["counterparty_count"] += 1
+        if rating:
+            rated_net_exposure += net_exposure
+            bucket["ratings"][rating.rating] = bucket["ratings"].get(rating.rating, 0) + 1
+
+    rows = []
+    for bucket in buckets.values():
+        bucket_total = round(bucket["total_net_exposure"], 2)
+        rows.append(
+            {
+                "rating_band": bucket["rating_band"],
+                "total_net_exposure": bucket_total,
+                "counterparty_count": bucket["counterparty_count"],
+                "pct_of_total": round((bucket_total / total_net_exposure * 100.0) if total_net_exposure else 0.0, 2),
+                "ratings": [
+                    {"rating": rating, "count": count}
+                    for rating, count in sorted(bucket["ratings"].items(), key=lambda item: (-item[1], item[0]))
+                ],
+            }
+        )
+
+    rows.sort(key=lambda row: row["total_net_exposure"], reverse=True)
+    return {
+        "items": rows,
+        "total_net_exposure": round(total_net_exposure, 2),
+        "rated_net_exposure": round(rated_net_exposure, 2),
+        "rated_pct": round((rated_net_exposure / total_net_exposure * 100.0) if total_net_exposure else 0.0, 2),
+    }
+
+
 def _build_reservation_expiries_dataset(db: Session, limit: int = 10, days: int = 7) -> dict:
     from database.models import LimitReservation
 
@@ -832,6 +921,7 @@ def _build_executive_workspace_payload(db: Session) -> dict:
                 summary=exposure_summary,
                 counterparties=counterparties,
             ),
+            "rating_exposure": _build_rating_exposure_dataset(db, summary=exposure_summary),
             "ratings_alerts": _build_ratings_alerts_dataset(db, limit=5),
             "pending_approvals": _build_pending_approvals_dataset(db, limit=6),
         },
@@ -877,6 +967,7 @@ def _build_workspace_payload(db: Session) -> dict:
                 summary=exposure_summary,
                 counterparties=counterparties,
             ),
+            "rating_exposure": _build_rating_exposure_dataset(db, summary=exposure_summary),
             "ratings_alerts": _build_ratings_alerts_dataset(db),
             "reservation_expiries": _build_reservation_expiries_dataset(db),
             "breach_timeline": _build_breach_timeline_data(db),
@@ -890,6 +981,7 @@ def _build_workspace_payload(db: Session) -> dict:
             {"widget_id": "breach_mix", "dataset_key": "breach_mix", "title": "Breach Mix"},
             {"widget_id": "country_exposure", "dataset_key": "country_exposure", "title": "Country Exposure"},
             {"widget_id": "top_exposures", "dataset_key": "top_exposures", "title": "Top Exposures"},
+            {"widget_id": "rating_exposure", "dataset_key": "rating_exposure", "title": "Rating Exposure"},
             {"widget_id": "ratings_alerts", "dataset_key": "ratings_alerts", "title": "Ratings Alerts"},
             {"widget_id": "reservation_expiries", "dataset_key": "reservation_expiries", "title": "Reservation Expiries"},
             {"widget_id": "breach_timeline", "dataset_key": "breach_timeline", "title": "Breach Timeline"},
@@ -898,6 +990,19 @@ def _build_workspace_payload(db: Session) -> dict:
             {"widget_id": "pending_approvals", "dataset_key": "pending_approvals", "title": "Pending Approvals"},
         ],
     }
+
+
+def _with_rating_exposure_dataset(db: Session, payload: dict | None) -> dict | None:
+    if not isinstance(payload, dict):
+        return payload
+    datasets = payload.setdefault("datasets", {})
+    if datasets.get("rating_exposure"):
+        return payload
+    try:
+        datasets["rating_exposure"] = _build_rating_exposure_dataset(db)
+    except Exception as exc:
+        logger.warning("Could not append rating exposure dataset: %s", exc)
+    return payload
 
 
 def refresh_dashboard_snapshots(db: Session) -> dict:
@@ -1062,14 +1167,14 @@ async def get_dashboard_workspace(
     try:
         cached_payload = _get_cached_payload(_WORKSPACE_CACHE)
         if cached_payload is not None:
-            return cached_payload
+            return _with_rating_exposure_dataset(db, cached_payload)
         persistent_payload = _load_persistent_json_cache(
             db,
             DASHBOARD_WORKSPACE_CACHE_KEY,
             DASHBOARD_SNAPSHOT_TTL_SECONDS,
         )
         if persistent_payload is not None:
-            return _set_cached_payload(_WORKSPACE_CACHE, persistent_payload, 60)
+            return _set_cached_payload(_WORKSPACE_CACHE, _with_rating_exposure_dataset(db, persistent_payload), 60)
         return refresh_dashboard_snapshots(db)["workspace"]
     except Exception as exc:
         logger.error("get_dashboard_workspace error: %s", exc)
@@ -1085,14 +1190,14 @@ async def get_executive_dashboard_workspace(
     try:
         cached_payload = _get_cached_payload(_EXECUTIVE_WORKSPACE_CACHE)
         if cached_payload is not None:
-            return cached_payload
+            return _with_rating_exposure_dataset(db, cached_payload)
         persistent_executive = _load_persistent_json_cache(
             db,
             EXECUTIVE_WORKSPACE_CACHE_KEY,
             DASHBOARD_SNAPSHOT_TTL_SECONDS,
         )
         if persistent_executive is not None:
-            return _set_cached_payload(_EXECUTIVE_WORKSPACE_CACHE, persistent_executive, 120)
+            return _set_cached_payload(_EXECUTIVE_WORKSPACE_CACHE, _with_rating_exposure_dataset(db, persistent_executive), 120)
 
         cached_payload = _load_persistent_json_cache(
             db,
@@ -1108,6 +1213,7 @@ async def get_executive_dashboard_workspace(
                     "expiring_limits": (cached_payload.get("datasets") or {}).get("expiring_limits") or {},
                     "country_exposure": (cached_payload.get("datasets") or {}).get("country_exposure") or {},
                     "top_exposures": (cached_payload.get("datasets") or {}).get("top_exposures") or {},
+                    "rating_exposure": (cached_payload.get("datasets") or {}).get("rating_exposure") or _build_rating_exposure_dataset(db),
                     "ratings_alerts": (cached_payload.get("datasets") or {}).get("ratings_alerts") or {},
                     "pending_approvals": _build_pending_approvals_dataset(db, limit=6),
                 },

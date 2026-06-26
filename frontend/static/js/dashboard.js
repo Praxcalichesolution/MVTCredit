@@ -29,6 +29,7 @@ const DASHBOARD_WIDGET_CATALOG = [
   { id: "health", title: "Credit Health Mix", subtitle: "Portfolio quality distribution", span: 4, chartTypes: ["doughnut", "pie", "polarArea", "bar"] },
   { id: "countryExposure", title: "Country Exposure", subtitle: "Where net exposure is sitting", span: 6, chartTypes: ["bar", "pie", "doughnut", "polarArea"] },
   { id: "topExposure", title: "Top Net Exposures", subtitle: "Largest names in the book", span: 6, chartTypes: ["bar", "doughnut", "polarArea"] },
+  { id: "ratingExposure", title: "Credit Exposure By Rating", subtitle: "Layered exposure and rating view", span: 6, chartTypes: ["doughnut"] },
   { id: "tenorExposure", title: "Tenor Exposure", subtitle: "Risk maturity profile", span: 6, chartTypes: ["bar", "line", "doughnut"] },
 ];
 
@@ -48,7 +49,7 @@ const dashboardState = {
 
 function defaultDashboardConfig() {
   return {
-    version: 3,
+    version: 4,
     viewMode: "long",
     activeTabId: "tab-overview",
     tabs: [
@@ -68,7 +69,7 @@ function defaultDashboardConfig() {
         id: "tab-portfolio",
         name: "Portfolio",
         color: "#1d4ed8",
-        widgets: ["countryExposure", "topExposure", "tenorExposure"],
+        widgets: ["countryExposure", "topExposure", "ratingExposure", "tenorExposure"],
       },
     ],
     widgetSettings: {
@@ -78,6 +79,7 @@ function defaultDashboardConfig() {
       health: { chartType: "doughnut" },
       countryExposure: { chartType: "bar" },
       topExposure: { chartType: "bar" },
+      ratingExposure: { chartType: "doughnut" },
       tenorExposure: { chartType: "bar" },
     },
   };
@@ -138,6 +140,17 @@ function normalizeDashboardConfig(input) {
     });
   });
 
+  if (Number(source.version || 0) < 4 && !seen.has("ratingExposure")) {
+    const portfolioTab = normalizedTabs.find(tab => /portfolio/i.test(tab.name || "")) || normalizedTabs[normalizedTabs.length - 1];
+    const insertAfter = portfolioTab.widgets.indexOf("topExposure");
+    if (insertAfter >= 0) {
+      portfolioTab.widgets.splice(insertAfter + 1, 0, "ratingExposure");
+    } else {
+      portfolioTab.widgets.push("ratingExposure");
+    }
+    seen.add("ratingExposure");
+  }
+
   const activeTabId = normalizedTabs.some(tab => tab.id === source.activeTabId)
     ? source.activeTabId
     : normalizedTabs[0].id;
@@ -155,7 +168,7 @@ function normalizeDashboardConfig(input) {
   });
 
   return {
-    version: Number(source.version || fallback.version || 3),
+    version: Math.max(Number(source.version || fallback.version || 4), 4),
     viewMode: source.viewMode === "tabs" ? "tabs" : "long",
     activeTabId,
     tabs: normalizedTabs,
@@ -420,6 +433,7 @@ function normalizeDashboardWorkspace(payload, heatmapPayload = null) {
   const breachMix = datasets.breach_mix?.by_type || payload.breach_mix || deriveBreachMix(breaches);
   const topExposures = datasets.top_exposures?.items || payload.top_exposures || overview.top_5_exposures || [];
   const countryExposure = datasets.country_exposure?.items || payload.country_exposure || overview.by_country || [];
+  const ratingExposure = datasets.rating_exposure?.items || payload.rating_exposure || [];
   const tenorExposure = payload.tenor_exposure || deriveTenorExposure(payload.exposure_rows || []);
   const reservationExpiries = datasets.reservation_expiries?.items || payload.reservation_expiries || [];
   const watchlist = payload.watchlist || counterparties.filter(cp => cp.status === "Watchlist");
@@ -447,6 +461,7 @@ function normalizeDashboardWorkspace(payload, heatmapPayload = null) {
     breach_mix: breachMix,
     top_exposures: topExposures,
     country_exposure: countryExposure,
+    rating_exposure: ratingExposure,
     tenor_exposure: tenorExposure,
     reservation_expiries: reservationExpiries,
     watchlist,
@@ -883,6 +898,9 @@ function populateDashboardWidgets() {
           break;
         case "topExposure":
           renderTopExposureWidget(host, tab.id);
+          break;
+        case "ratingExposure":
+          renderRatingExposureWidget(host, tab.id);
           break;
         case "tenorExposure":
           renderTenorExposureWidget(host, tab.id);
@@ -1426,6 +1444,102 @@ function renderTopExposureWidget(host, tabId) {
   });
 }
 
+function renderRatingExposureWidget(host, tabId) {
+  const rows = dashboardState.workspace.rating_exposure || [];
+  if (dashboardState.workspaceLoading && !rows.length) {
+    host.innerHTML = widgetBodyLoading("Loading rating exposure...");
+    return;
+  }
+  if (!rows.length) {
+    host.innerHTML = `<div class="empty-state"><h4>No rating exposure</h4><p>No rated exposure rows are currently available.</p></div>`;
+    return;
+  }
+
+  const canvasId = `dashboard-rating-exposure-chart-${tabId}`;
+  const sliced = rows.slice(0, 8);
+  const totalExposure = sliced.reduce((sum, row) => sum + Number(row.total_net_exposure || 0), 0);
+  host.innerHTML = `
+    <div class="dashboard-layered-chart-wrap">
+      <canvas id="${canvasId}" class="dashboard-chart-canvas"></canvas>
+      <div class="dashboard-layered-chart-center">
+        <strong>${moneyShort(totalExposure)}</strong>
+        <span>rated exposure</span>
+      </div>
+    </div>
+    <div class="dashboard-health-legend">
+      ${sliced.map(row => `
+        <button class="dashboard-health-row dashboard-health-row-btn" onclick="showRatingExposureDrilldown('${escapeHtml(row.rating_band || "Unrated")}')">
+          <span>${escapeHtml(row.rating_band || "Unrated")}</span>
+          <strong>${moneyShort(row.total_net_exposure || 0)} / ${escapeHtml(row.counterparty_count || 0)} names</strong>
+        </button>
+      `).join("")}
+    </div>`;
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+
+  const colors = typeof getThemeColors === "function" ? getThemeColors() : {};
+  const bandColors = [
+    colors.riskSafe || "#22c55e",
+    colors.chart4 || "#10b981",
+    colors.chart1 || "#06b6d4",
+    colors.riskWarn || "#f59e0b",
+    colors.chart3 || "#f97316",
+    colors.riskBreach || "#ef4444",
+    colors.riskCritical || "#7c3aed",
+    colors.textMuted || "#64748b",
+  ];
+
+  dashCharts[canvasId] = new Chart(ctx, {
+    type: "doughnut",
+    data: {
+      labels: sliced.map(row => row.rating_band || "Unrated"),
+      datasets: [
+        {
+          label: "Net Exposure",
+          data: sliced.map(row => Number(row.total_net_exposure || 0)),
+          backgroundColor: bandColors,
+          borderColor: colors.bgSecondary || "#e8eef6",
+          borderWidth: 2,
+          hoverOffset: 5,
+          weight: 1.35,
+        },
+        {
+          label: "Rating Names",
+          data: sliced.map(row => Number(row.counterparty_count || 0)),
+          backgroundColor: bandColors.map(color => `${color}99`),
+          borderColor: colors.bgSecondary || "#e8eef6",
+          borderWidth: 2,
+          hoverOffset: 3,
+          weight: 0.82,
+        },
+      ],
+    },
+    options: chartOptions({
+      cutout: "58%",
+      plugins: {
+        legend: { position: "bottom" },
+        tooltip: {
+          callbacks: {
+            label(context) {
+              const label = context.label || "Rating";
+              const datasetLabel = context.dataset.label || "";
+              const value = Number(context.raw || 0);
+              if (datasetLabel === "Net Exposure") {
+                return `${label}: ${moneyShort(value)} exposure`;
+              }
+              return `${label}: ${value} rated name${value === 1 ? "" : "s"}`;
+            },
+          },
+        },
+      },
+      onClick: (_, elements) => {
+        if (!elements.length) return;
+        showRatingExposureDrilldown(sliced[elements[0].index]?.rating_band || "Unrated");
+      },
+    }),
+  });
+}
+
 function renderTenorExposureWidget(host, tabId) {
   const rows = dashboardState.workspace.tenor_exposure || [];
   if (dashboardState.workspaceLoading && !rows.length) {
@@ -1943,6 +2057,9 @@ function openWidgetDrilldown(widgetId) {
     case "topExposure":
       showTopExposureDrilldown();
       break;
+    case "ratingExposure":
+      showRatingExposureDrilldown();
+      break;
     case "tenorExposure":
       showTenorDrilldown();
       break;
@@ -2155,6 +2272,32 @@ function showTopExposureDrilldown() {
         `).join("")}</div>`
       : `<div class="empty-state"><h4>No top exposure rows</h4><p>No current top concentration rows were returned.</p></div>`,
     `<button type="button" class="btn btn-secondary" onclick="navigateTo('exposures');closeModal();">Open Exposures</button>`
+  );
+}
+
+function showRatingExposureDrilldown(ratingBand = "") {
+  const rows = dashboardState.workspace.rating_exposure || [];
+  const filtered = ratingBand
+    ? rows.filter(row => (row.rating_band || "Unrated") === ratingBand)
+    : rows;
+
+  dashboardModalShell(
+    ratingBand ? `Rating Exposure: ${escapeHtml(ratingBand)}` : "Credit Exposure By Rating",
+    filtered.length
+      ? `<div class="dashboard-drill-list">${filtered.map(row => `
+          <button class="dashboard-list-item" onclick="navigateTo('ratings');closeModal();">
+            <div class="dashboard-list-main">
+              <div class="dashboard-list-title">${escapeHtml(row.rating_band || "Unrated")}</div>
+              <div class="dashboard-list-meta">
+                ${escapeHtml(row.counterparty_count || 0)} counterparties - ${fmtPct(row.pct_of_total || 0)} of total exposure
+                ${(row.ratings || []).length ? ` - ${(row.ratings || []).slice(0, 3).map(item => `${escapeHtml(item.rating)} (${escapeHtml(item.count)})`).join(", ")}` : ""}
+              </div>
+            </div>
+            <div class="dashboard-pill tone-warning">${moneyShort(row.total_net_exposure || 0)}</div>
+          </button>
+        `).join("")}</div>`
+      : `<div class="empty-state"><h4>No rating exposure</h4><p>No exposure rows matched this rating band.</p></div>`,
+    `<button type="button" class="btn btn-secondary" onclick="navigateTo('ratings');closeModal();">Open Ratings</button>`
   );
 }
 

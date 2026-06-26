@@ -7,8 +7,11 @@ venv/
 
 *.db
 *.db-journal
+*.db-shm
+*.db-wal
 
 *.log
+*.pid
 
 .pytest_cache/
 .mypy_cache/

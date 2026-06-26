@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MVT-Credit&#8482; &mdash; ETRM Credit Management System</title>
-  <link rel="stylesheet" href="/static/css/main.css?v=20260618-executive-device-polish">
+  <link rel="stylesheet" href="/static/css/main.css?v=20260624-rating-exposure-layered">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script>
     var initialTheme = "light";
@@ -116,6 +116,9 @@
         <a class="nav-item" data-screen="exposures" onclick="navigateTo('exposures')">
           <span class="ni">&#128200;</span><span class="nl">Exposures</span>
         </a>
+        <a class="nav-item" data-screen="atlas-credit" onclick="navigateTo('atlas-credit')">
+          <span class="ni">&#128506;</span><span class="nl">Atlas Credit</span>
+        </a>
         <a class="nav-item" data-screen="breaches" onclick="navigateTo('breaches')">
           <span class="ni">&#9888;</span><span class="nl">Breaches</span><span class="nb amber" id="nb-breaches">&#8212;</span>
         </a>
@@ -211,7 +214,7 @@
 
   <div id="toast-container" style="position:fixed;bottom:24px;right:24px;z-index:600;display:flex;flex-direction:column;gap:8px;pointer-events:none"></div>
 
-  <script src="/static/js/app.js?v=20260618-executive-device-polish"></script>
-  <script src="/static/js/ai-chat.js?v=20260612-copilot-help"></script>
+  <script src="/static/js/app.js?v=20260624-rating-exposure-layered"></script>
+  <script src="/static/js/ai-chat.js?v=20260621-atlas-credit"></script>
 </body>
 </html>

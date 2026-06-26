@@ -496,6 +496,7 @@ function executiveRenderCharts() {
   const kpis = workspace.kpis || {};
   const topExposures = executiveDataset("top_exposures", { items: [] }).items || [];
   const countryExposure = executiveDataset("country_exposure", { items: [] }).items || [];
+  const ratingExposure = executiveDataset("rating_exposure", { items: [] }).items || [];
   const pendingApprovals = executiveDataset("pending_approvals", { items: [] });
   const signals = executiveSignalSummary();
 
@@ -605,6 +606,56 @@ function executiveRenderCharts() {
       }));
     }
   }
+
+  const ratingCanvas = document.getElementById("executive-rating-exposure-chart");
+  if (ratingCanvas && ratingExposure.length) {
+    const sliced = ratingExposure.slice(0, 6);
+    const bandColors = [colors.chart2, colors.chart1, colors.chart6, colors.chart3, colors.chart4, colors.chart5];
+    executiveRegisterChart(new Chart(ratingCanvas, {
+      type: "doughnut",
+      data: {
+        labels: sliced.map(item => item.rating_band || "Unrated"),
+        datasets: [
+          {
+            label: "Net Exposure",
+            data: sliced.map(item => Number(item.total_net_exposure || 0)),
+            backgroundColor: bandColors,
+            borderWidth: 0,
+            hoverOffset: 6,
+            weight: 1.35,
+          },
+          {
+            label: "Rating Names",
+            data: sliced.map(item => Number(item.counterparty_count || 0)),
+            backgroundColor: bandColors.map(color => `${color}99`),
+            borderWidth: 0,
+            hoverOffset: 4,
+            weight: 0.82,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "58%",
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: context => {
+                const label = context.label || "Rating";
+                const value = Number(context.raw || 0);
+                if (context.dataset.label === "Net Exposure") {
+                  return `${label}: ${executiveMoneyShort(value)} exposure`;
+                }
+                return `${label}: ${value} rated name${value === 1 ? "" : "s"}`;
+              },
+            },
+          },
+        },
+      },
+    }));
+  }
 }
 
 function renderExecutiveDashboard() {
@@ -617,6 +668,7 @@ function renderExecutiveDashboard() {
   const kpis = workspace.kpis || {};
   const topExposures = executiveDataset("top_exposures", { items: [] }).items || [];
   const countryExposure = executiveDataset("country_exposure", { items: [] }).items || [];
+  const ratingExposure = executiveDataset("rating_exposure", { items: [] }).items || [];
   const pendingApprovals = executiveDataset("pending_approvals", { items: [] });
   const signals = executiveSignalSummary();
   const briefText = executiveDashboardState.briefingText || "Generating executive briefing...";
@@ -638,6 +690,9 @@ function renderExecutiveDashboard() {
     Number(signals.dueSoonReviewCount || 0) +
     Number(signals.expiringCount || 0) +
     Number(pendingApprovals.escalation_required_count || 0);
+  const ratedExposureTotal = ratingExposure
+    .slice(0, 6)
+    .reduce((sum, item) => sum + Number(item.total_net_exposure || 0), 0);
   const totalApprovals = pendingApprovals.count || 0;
   const submittedCount = Math.max(
     totalApprovals - (pendingApprovals.in_review_count || 0),
@@ -706,6 +761,34 @@ function renderExecutiveDashboard() {
               "navigateTo('exposures')"
             )).join("")}
           </div>
+        </article>
+
+        <article class="executive-card executive-card-side">
+          <div class="executive-card-head">
+            <div>
+              <div class="executive-card-eyebrow">Credit quality</div>
+              <h2>Exposure By Rating</h2>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="navigateTo('ratings')">Open ratings</button>
+          </div>
+          ${ratingExposure.length
+            ? executiveChartShell(
+                "executive-rating-exposure-chart",
+                `<div class="executive-chart-center executive-chart-center-compact"><strong>${executiveMoneyShort(ratedExposureTotal)}</strong><span>rated exposure</span></div>`
+              )
+            : executiveEmpty("No rating exposure data is available.")}
+          ${executiveChartLegend(
+            ratingExposure.slice(0, 4),
+            item => `
+              <div class="executive-legend-row">
+                <div>
+                  <strong>${executiveSafe(item.rating_band || "Unrated")}</strong>
+                  <span>${executiveSafe(item.counterparty_count || 0)} names | ${executiveSafe(fmtPct(item.pct_of_total || 0))}</span>
+                </div>
+                <span>${executiveSafe(executiveMoneyShort(item.total_net_exposure || 0))}</span>
+              </div>
+            `
+          )}
         </article>
 
         <article class="executive-card executive-card-side">

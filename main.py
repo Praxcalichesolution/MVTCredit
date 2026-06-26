@@ -357,6 +357,12 @@ except ImportError:
     logger.warning("api.exposures not yet available.")
 
 try:
+    from api.atlas_credit import router as atlas_credit_router
+    app.include_router(atlas_credit_router, prefix="/api/atlas/credit", tags=["Atlas Credit"])
+except ImportError:
+    logger.warning("api.atlas_credit not yet available.")
+
+try:
     from api.exceeds         import router as exceeds_router
     app.include_router(exceeds_router, prefix="/api/exceeds", tags=["Exceeds"])
 except ImportError:

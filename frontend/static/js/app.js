@@ -19,8 +19,8 @@ const screenLoaders = {};
 const resourceCache = new Map();
 const screenScriptPromises = new Map();
 const SCREEN_SCRIPT_MANIFEST = {
-  dashboard: "/static/js/dashboard.js?v=20260613-dashboard-snapshot-cache",
-  "executive-dashboard": "/static/js/executive-dashboard.js?v=20260618-executive-device-polish",
+  dashboard: "/static/js/dashboard.js?v=20260624-rating-exposure-layered",
+  "executive-dashboard": "/static/js/executive-dashboard.js?v=20260624-rating-exposure-layered",
   counterparties: "/static/js/counterparties.js?v=20260613-navigation-abort",
   "counterparty-detail": "/static/js/counterparties.js?v=20260613-navigation-abort",
   limits: "/static/js/limits.js?v=20260613-limit-actions",
@@ -29,6 +29,7 @@ const SCREEN_SCRIPT_MANIFEST = {
   "pre-deal-check": "/static/js/pre-deal.js?v=20260617-predeal-history",
   "manual-trades": "/static/js/manual-trades.js?v=20260612-standalone-p1",
   exposures: "/static/js/exposures.js?v=20260612-org-umbrella",
+  "atlas-credit": "/static/js/atlas-credit.js?v=20260621-atlas-credit",
   breaches: "/static/js/breaches.js",
   "breach-detail": "/static/js/breaches.js",
   ratings: "/static/js/ratings.js?v=20260613-ratings-workspace",
@@ -289,7 +290,7 @@ function configureNavigationForUser(user) {
   if (adminNav) adminNav.style.display = user?.role === "admin" ? "" : "none";
 
   if (user?.role === "executive") {
-    const allowed = new Set(["executive-dashboard", "exposures", "breaches", "credit-notes", "help"]);
+    const allowed = new Set(["executive-dashboard", "exposures", "atlas-credit", "breaches", "credit-notes", "help"]);
     items.forEach(node => {
       node.style.display = allowed.has(node.dataset.screen) ? "" : "none";
     });
@@ -626,6 +627,7 @@ function navigateTo(screen, params = {}) {
     "manual-trades": "Manual Trade Desk",
     "market-data": "Market Data",
     exposures: "Exposures",
+    "atlas-credit": "Atlas Credit",
     breaches: "Breaches",
     ratings: "Credit Ratings",
     config: "Configuration",

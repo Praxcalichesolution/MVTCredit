@@ -26,12 +26,14 @@ python serve.py
 5. Open:
 
 ```text
-http://127.0.0.1:8010
+http://127.0.0.1:8008
 ```
 
 ## Environment Notes
 
-- `serve.py` starts the app on port `8010`
+- `serve.py` starts the app on port `8008`
+- `scripts/start-local-demo.ps1` starts the local demo and writes `mvt-credit-server.pid`
+- `scripts/stop-local-demo.ps1` stops the local demo
 - Background jobs are controlled by `ENABLE_BACKGROUND_SCHEDULER`
 - Auto-seeding is controlled by `AUTO_SEED_ON_STARTUP`
 - Startup migrations are controlled by `RUN_DB_MIGRATIONS_ON_STARTUP`
